@@ -1,5 +1,5 @@
 """Independent proto3 wire encoder for exact Apache Spark Connect v4.0.0 fixture."""
-from ArrowFixture import arrow
+from ArrowFixture import arrow,wide
 SESSION='00112233-4455-6677-8899-aabbccddeeff'
 OPERATION='11112233-4455-6677-8899-aabbccddeeff'
 SERVER='22222233-4455-6677-8899-aabbccddeeff'
@@ -15,16 +15,27 @@ def val(field,value):return varint(field*8)+varint(value)
 def blob(field,value):
     if isinstance(value,str):value=value.encode()
     return varint(field*8+2)+varint(len(value))+value
-def request(observed=''):
+def request(observed='',query=QUERY):
     user=blob(1,'fixture')+blob(2,'Wang fixture')
-    relation=blob(1,val(2,1))+blob(10,blob(1,QUERY))
+    relation=blob(1,val(2,1))+blob(10,blob(1,query))
     return blob(1,SESSION)+blob(2,user)+blob(3,blob(1,relation))+blob(4,'wang-spark-connect/0.1')+blob(5,blob(1,b''))+blob(6,OPERATION)+(blob(8,observed) if observed else b'')
 SCHEMA=blob(21,blob(1,blob(1,'n')+blob(2,blob(6,b''))))
 def response(i,payload,session=SESSION,operation=OPERATION,server=SERVER):
     return blob(1,session)+payload+blob(12,operation)+blob(13,f'{i:08x}-4455-6677-8899-aabbccddeeff')+blob(15,server)
 def batch(value,offset,rows=1):
     return blob(2,(val(1,rows) if rows else b'')+blob(2,arrow(value))+(val(3,offset) if offset is not None else b''))
+def query_for(mode):
+    if mode=='wide_int64':return 'SELECT CAST(9007199254740993 AS BIGINT) AS n UNION ALL SELECT CAST(-9223372036854775808 AS BIGINT) AS n'
+    if mode=='wide_float64':return 'SELECT CAST(-0.0 AS DOUBLE) AS n UNION ALL SELECT CAST(1.5 AS DOUBLE) AS n'
+    return QUERY
+def arrow_for(mode,index):
+    if mode=='wide_int64':return wide('i64',[9007199254740993 if index==0 else -9223372036854775808])
+    if mode=='wide_float64':return wide('f64',[0x8000000000000000 if index==0 else 0x3ff8000000000000])
+    return arrow(7 if index==0 else 9)
 def messages(mode):
+    if mode in ('wide_int64','wide_float64'):
+        schema=blob(21,blob(1,blob(1,'n')+blob(2,blob(7 if mode=='wide_int64' else 9,b''))))
+        return [response(1,blob(2,val(1,1)+blob(2,arrow_for(mode,0))+val(3,0))+blob(7,schema)),response(2,blob(2,val(1,1)+blob(2,arrow_for(mode,1))+val(3,1))),response(3,blob(4,b''))]
     first=response(1,batch(7,0)+blob(7,SCHEMA));second=response(2,batch(9,1));metrics=response(3,blob(4,b''));complete=response(4,blob(14,b''))
     if mode=='ok':return [first,second,metrics]
     if mode=='complete':return [first,second,metrics,complete]

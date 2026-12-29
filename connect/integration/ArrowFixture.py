@@ -24,20 +24,23 @@ class Flat:
         self.put('I',0,root);self.align(8);return bytes(self.b)
 def message(header_type,body_len):
     f=Flat();m=f.table([4,6,8,16,0],24,8);f.put('h',m+4,4);f.put('B',m+6,header_type);f.put('q',m+16,body_len);return f,m
-def schema():
+def schema(kind="i32"):
     f,m=message(1,0)
     s=f.table([0,4,0,0],8,4);f.ref(m+8,s)
     fields=f.offsets(1);f.ref(s+4,fields)
-    field=f.table([4,0,8,12,0,16,0],20,4);f.ref(fields+4,field);f.put('B',field+8,2)
+    field=f.table([4,0,8,12,0,16,0],20,4);f.ref(fields+4,field);f.put('B',field+8,3 if kind=='f64' else 2)
     name=f.string('n');f.ref(field+4,name)
-    integer=f.table([4,8],12,4);f.put('i',integer+4,32);f.put('B',integer+8,1);f.ref(field+12,integer)
+    if kind=='f64':
+        floating=f.table([4],8,4);f.put('h',floating+4,2);f.ref(field+12,floating)
+    else:
+        integer=f.table([4,8],12,4);f.put('i',integer+4,64 if kind=='i64' else 32);f.put('B',integer+8,1);f.ref(field+12,integer)
     children=f.offsets(0);f.ref(field+16,children)
     return f.finish(m)
-def record(rows=1):
-    f,m=message(3,8 if rows else 0)
+def record(rows=1,width=4):
+    f,m=message(3,((rows*width+7)//8)*8)
     r=f.table([8,16,20,0,0],24,8);f.ref(m+8,r);f.put('q',r+8,rows)
     nodes=f.structs([(rows,0)]);f.ref(r+16,nodes)
-    buffers=f.structs([(0,0),(0,4 if rows else 0)]);f.ref(r+20,buffers)
+    buffers=f.structs([(0,0),(0,rows*width)]);f.ref(r+20,buffers)
     return f.finish(m)
 def frame(metadata,body=b''):
     assert len(metadata)%8==len(body)%8==0
@@ -46,5 +49,13 @@ def arrow(value):
     return frame(schema())+frame(record(),struct.pack('<i',value)+bytes(4))+b'\xff'*4+bytes(4)
 def arrow_empty():
     return frame(schema())+frame(record(0))+b'\xff'*4+bytes(4)
+def wide(kind,values):
+    assert kind in ('i64','f64') and len(values)<=16
+    # Float values are supplied as exact IEEE binary64 raw bit patterns.
+    data=frame(schema(kind))
+    for value in values:data+=frame(record(1,8),struct.pack('<q' if kind=='i64' else '<Q',value))
+    if not values:data+=frame(record(0,8))
+    return data+b'\xff'*4+bytes(4)
+
 if __name__=='__main__':
     for v in (7,9):print(v,len(arrow(v)),arrow(v).hex())

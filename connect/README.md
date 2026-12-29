@@ -70,9 +70,9 @@ Only one optional subdirectory package; no broad dependency repin.
 
 ```sh
 python3 -B integration/GenerateGolden.py --check
-wang test tests/Golden.test.wang --strict -j1
-wang test tests/Golden.test.wang --strict --native -j1
-WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+CWANG=0 wang test tests/Golden.test.wang --strict -j1
+CWANG=0 wang test tests/Golden.test.wang --strict --wbc -j1
+CWANG=0 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 ```
 
 [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
@@ -98,7 +98,37 @@ then scalar decode 7,9 actual VM/native1/1 each. Strict9 modules/299
 functions/37 structs. No external Arrow implementation/live Spark proof.
 
     python3 -B integration/GenerateScalarGolden.py --check
-    wang test tests/Scalar.test.wang --strict -j1
-    wang test tests/Scalar.test.wang --strict --native -j1
-    wang test tests/Scalar.test.wang --strict --wbc -j1
-    WANG_GATE_MODE=ok WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+    CWANG=0 wang test tests/Scalar.test.wang --strict -j1
+    CWANG=0 wang test tests/Scalar.test.wang --strict --wbc -j1
+    WANG_GATE_MODE=ok CWANG=0 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+
+### Exact int64 and binary64 columns
+
+`DecodeInt64ArrowColumn` shares the same bounded, nonnullable V5 scalar
+layout admission, returning exact signed integers including values beyond
+2^53. `DecodeFloat64ArrowColumn` admits only DOUBLE and returns compact
+`Bits:bytes` (eight little-endian bytes per row), not an implicit float list.
+Raw bits preserve negative zero, infinities and NaN payload; converting to
+floating values on supported lanes may canonicalize NaN. Both reject
+cross-type/unsupported layouts, invalid counts and EOS without partial data.
+The byte cap also bounds the result; no general Arrow decoder.
+
+Current explicit CWANG=0 compiler 1.0.10 SHA256
+`ce3e6a5e5100dbfdc3eb2b5c66ce060cea13f1bd27431954cff15a98b64b31f2`:
+wide and affected int32 pure tests each 2/2 VM and WBC, synthetic wide
+wire 2/2 VM. Exact stock Linux x86-64 ELF SHA256
+`c700d662aa3b7816d8556a9601a94cc7ea8e2506f81840c79b575a6cf2535c05`
+built identically with empty PATH, actual two independent h2c peer modes
+passed under CWANG=0 and empty child PATH on Kiri ARM64 Linux (amd64
+execution, not a physical x64 performance result). No external native
+archive or system compiler; historical Mac native tests above predate the
+stock-only default policy. No current Mac/Windows stock native claim.
+
+    python3 -B integration/GenerateWideGolden.py --check
+    CWANG=0 wang test tests/WideScalar.test.wang --strict -j1
+    CWANG=0 wang test tests/WideScalar.test.wang --strict --wbc -j1
+    CWANG=0 WANG_GATE_MODE=wide_int64,wide_float64 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+
+The independent peer is an optional test driver, not an application build
+or runtime dependency. Use native only explicitly on a supported stock
+platform with WANG_GATE_LANE=native (or an exact prebuilt stock binary).

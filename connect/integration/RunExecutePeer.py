@@ -2,10 +2,10 @@
 """Independent HTTP/2 wire framing and generated official-schema fixture, no Spark JVM."""
 import hashlib,os,pathlib,socket,subprocess,tempfile,threading
 from ArrowFixture import arrow
-from ProtocolFixture import request,messages,PATH
+from ProtocolFixture import request,messages,PATH,query_for,arrow_for
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 PREFACE=b'PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n'
-MODES=('ok','complete','missing_offset','wrong_session','wrong_operation','wrong_server','duplicate_response','wrong_offset','duplicate_field','noncanonical','unknown','malformed_batch','missing_arrow','row_limit','after_complete','grpc_error','truncated_grpc')
+MODES=('ok','complete','missing_offset','wrong_session','wrong_operation','wrong_server','duplicate_response','wrong_offset','duplicate_field','noncanonical','unknown','malformed_batch','missing_arrow','row_limit','after_complete','grpc_error','truncated_grpc','wide_int64','wide_float64')
 def take(sock,n):
  out=bytearray()
  while len(out)<n:
@@ -26,7 +26,7 @@ def peer(sock,mode,endpoint):
   t,f,s,d=read_frame(sock)
   if t==4:assert (f,s,d)==(1,0,b'')
   elif t==1:assert not seen and (f,s)==(4,1) and PATH in d and endpoint.encode() in d;seen=True
-  elif t==0:assert seen and (f,s)==(1,1) and d==envelope(request());break
+  elif t==0:assert seen and (f,s)==(1,1) and d==envelope(request(query=query_for(mode)));break
   else:raise AssertionError((t,f,s,d))
  else:raise AssertionError('missing request')
  start=frame(1,4,1,b'\x88'+literal('content-type','application/grpc'))
@@ -48,7 +48,8 @@ def peer(sock,mode,endpoint):
 def run_case(base,mode):
  with socket.socket() as listener:
   listener.bind(('127.0.0.1',0));listener.listen(2);listener.settimeout(4);endpoint=f'127.0.0.1:{listener.getsockname()[1]}'
-  cmd=subprocess.Popen(base+[mode,endpoint,request().hex(),hashlib.sha256(arrow(7)).hexdigest(),hashlib.sha256(arrow(9)).hexdigest()],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+  child_env={'CWANG':'0','PATH':''} if os.environ.get('WANG_GATE_BINARY') and os.name!='nt' else None
+  cmd=subprocess.Popen(base+[mode,endpoint,request(query=query_for(mode)).hex(),hashlib.sha256(arrow_for(mode,0)).hexdigest(),hashlib.sha256(arrow_for(mode,1)).hexdigest()],cwd=ROOT,env=child_env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
   try:
    conn,_=listener.accept()
    with conn:conn.settimeout(4);peer(conn,mode,endpoint)
@@ -62,12 +63,20 @@ def run_case(base,mode):
     try:cmd.communicate(timeout=2)
     except subprocess.TimeoutExpired:cmd.kill();cmd.communicate(timeout=2)
 if __name__=='__main__':
+ assert os.environ.get('CWANG')=='0','default pure validation must explicitly use CWANG=0'
+ selected=os.environ.get('WANG_GATE_MODE',','.join(MODES)).split(',');assert selected and all(mode in MODES for mode in selected)
  compiler=os.environ.get('WANG_GATE_COMPILER','wang')
- with tempfile.TemporaryDirectory(prefix='spark-connect-peer-') as tmp:
-  out=pathlib.Path(tmp)/'native'
+ lane=os.environ.get('WANG_GATE_LANE','vm');assert lane in ('vm','native')
+ existing=os.environ.get('WANG_GATE_BINARY')
+ if existing:
+  assert lane=='native'
+  for mode in selected:run_case([str(pathlib.Path(existing).resolve(strict=True))],mode);print('native',mode,'PASS',flush=True)
+ else:
   subprocess.run([compiler,'check',str(ROOT/'integration/ExecutePeer.wang')],check=True,timeout=30)
-  subprocess.run([compiler,'build-bin',str(ROOT/'integration/ExecutePeer.wang'),'--no-plugins','-o',str(out)],check=True,timeout=60)
-  exe=out/('wang-spark-connect.exe' if os.name=='nt' else 'wang-spark-connect')
-  selected=os.environ.get('WANG_GATE_MODE',','.join(MODES)).split(',');assert selected and all(mode in MODES for mode in selected)
-  for lane,base in [('vm',[compiler,'run',str(ROOT/'integration/ExecutePeer.wang'),'--']),('native',[str(exe)])]:
-   for mode in selected:run_case(base,mode);print(lane,mode,'PASS',flush=True)
+  if lane=='vm':
+   for mode in selected:run_case([compiler,'run',str(ROOT/'integration/ExecutePeer.wang'),'--'],mode);print('vm',mode,'PASS',flush=True)
+  else:
+   with tempfile.TemporaryDirectory(prefix='spark-connect-peer-') as tmp:
+    out=pathlib.Path(tmp)/'native';subprocess.run([compiler,'build-bin',str(ROOT/'integration/ExecutePeer.wang'),'--no-plugins','-o',str(out)],check=True,timeout=60)
+    exe=out/('wang-spark-connect.exe' if os.name=='nt' else 'wang-spark-connect')
+    for mode in selected:run_case([str(exe)],mode);print('native',mode,'PASS',flush=True)

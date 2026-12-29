@@ -14,5 +14,6 @@
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
 - [x] Separate optional Spark Connect v4.0.0 bounded SQL relation local finite ExecutePlan, opaque Arrow batches, exact synthetic VM/native17/17 and pure2/2 each.
 - [x] Optional bounded V5 one nonnullable signed int32 Arrow column decode, pure VM/native/WBC2/2 each and actual H2C positive VM/native1/1 each.
+- [x] Optional exact signed int64 and raw binary64 scalar IPC V5, current CWANG=0 VM/WBC each2/2 and independent local wide wire VM2/2 + stock Linux x64 target2/2 (Kiri ARM64 host).
 - [ ] Spark Connect secure gRPC/TLS authentication, live service interoperability, broader Arrow layouts/types and DataFrame plans remain separate.
 - [ ] Windows x64/Linux x64 native platform acceptance.

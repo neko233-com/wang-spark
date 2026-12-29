@@ -88,6 +88,50 @@
         "summary": "显式窄范围 Arrow IPC V5 非空有符号 int32 解析器。",
         "details": "单精确命名列，IPC<=256KiB、行数<=65536，正向引用和后置表索引、8字节对齐普通记录、精确EOS和声明行数。拒绝空值、字典、压缩、自定义信息、其它类型/布局。三通道纯测试各2/2，线协议双通道通过。"
       }
+    },
+    {
+      "id": "wang-spark-connect::class:Int64ColumnResult",
+      "en": {
+        "summary": "Exact bounded signed int64 result.",
+        "details": "Values preserve full signed 64-bit range, including values above 2^53. No partial data on failure."
+      },
+      "zh-CN": {
+        "summary": "精确有界 int64 结果。",
+        "details": "保留完整有符号64位范围（含大于2^53的整数）；失败无部分结果。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::class:Float64ColumnResult",
+      "en": {
+        "summary": "Exact compact raw binary64 result.",
+        "details": "Bits holds eight little-endian bytes per row, preserving signed zero, infinity and NaN payload. No implicit floating-point conversion."
+      },
+      "zh-CN": {
+        "summary": "精确紧凑 binary64 位结果。",
+        "details": "Bits每行8个小端字节，保留负零、无穷和NaN载荷；不隐式转浮点值。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeInt64ArrowColumn",
+      "en": {
+        "summary": "Decode one nonnullable signed int64 IPC V5 column.",
+        "details": "Shared strict scalar admission, <=256KiB, <=65536 rows and <=128 records; exact named schema and declared rows, no nulls/compression/dictionary/partial."
+      },
+      "zh-CN": {
+        "summary": "解析一个非空有符号 int64 IPC V5 列。",
+        "details": "共享严格标量检查，<=256KiB、65536行、128批；精确列名和声明行数，无空值/压缩/字典/部分数据。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeFloat64ArrowColumn",
+      "en": {
+        "summary": "Decode one nonnullable DOUBLE IPC V5 column into raw bits.",
+        "details": "Same bounded canonical admission; exact raw IEEE754 binary64 bytes, not a floating value list. Caller conversion may canonicalize NaN."
+      },
+      "zh-CN": {
+        "summary": "解析一个非空 DOUBLE IPC V5 列为原始位。",
+        "details": "同样有界规范布局检查；精确IEEE754字节，不是浮点值列表；调用方转换可能规范化NaN。"
+      }
     }
   ]
 }

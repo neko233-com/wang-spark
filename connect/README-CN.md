@@ -33,3 +33,13 @@ DecodeInt32ArrowColumn(batch, expectedName, maxRows) 显式解析 Arrow IPC V5
 
 纯VM/原生/WBC各2/2，包含负数、int32最大最小、空批及非法元数据；
 独立回环实际 H2C 返回后解码7、9，VM/原生各1/1。复现脚本见英文。
+
+### 精确 int64 与 binary64 列
+
+DecodeInt64ArrowColumn 保留完整有符号64位值（包含超过2^53的整数）。
+DecodeFloat64ArrowColumn 只接收 DOUBLE，返回 Bits:bytes，每行8字节小端位，
+保留负零、无穷及NaN载荷；调用方转浮点可能规范化NaN。共用原有严格非空
+V5标量限制，不支持其它布局、部分结果或通用Arrow SDK。
+当前显式CWANG=0：宽标量及原int32各VM/WBC 2/2，独立宽线协议VM 2/2；
+空PATH构建的Linux x86-64静态产物在Kiri ARM64主机实际目标执行2/2（非物理x64性能）。
+无外部原生档案或系统编译器；历史Mac原生验证不等于当前stock0。具体复现与哈希见英文。

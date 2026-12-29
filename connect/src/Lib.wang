@@ -3,6 +3,7 @@
 import grpc;
 import protobuf;
 import utf8;
+import binary;
 
 pub class ExecuteRequest { readonly Ok:bool; readonly Error:string; readonly SessionId:string; readonly OperationId:string; readonly ObservedServerSessionId:string; readonly PayloadHex:string; private readonly seal:string; }
 pub class ArrowBatch { readonly ResponseId:string; readonly RowCount:int64; readonly StartOffset:int64; readonly HasStartOffset:bool; readonly Data:bytes; }
@@ -170,55 +171,88 @@ fn flatName(data:bytes,pos:int32,expected:string)->bool{
     const n=u32(data,pos);if(pos<0||n<1||n>64||n>data.Len()-pos-5){return false;}
     const value=data.Slice(pos+4,pos+4+(n as int32));return data[pos+4+(n as int32)]==0&&utf8.valid(value)&&value.AsString()==expected;
 }
-fn int32Schema(data:bytes,tablePos:int32,name:string)->bool{
+fn scalarSchema(data:bytes,tablePos:int32,name:string,kind:int32,widthBytes:int32)->bool{
     const schema=flatTable(data,tablePos,[2,4,4,4]);if(!schema.Ok||tableShort(data,schema,0,0)!=0||scalarWidth(schema,data,2)>=0||scalarWidth(schema,data,3)>=0){return false;}
     const fields=tableRef(data,schema,1);if(!flatVector(data,fields,1,4,4)){return false;}
     const fieldPos=flatReference(data,fields+4,fields+8);const field=flatTable(data,fieldPos,[4,1,1,4,4,4,4]);
-    if(!field.Ok||tableByte(data,field,1,0)!=0||tableByte(data,field,2,0)!=2||scalarWidth(field,data,4)>=0||scalarWidth(field,data,6)>=0){return false;}
+    if(!field.Ok||tableByte(data,field,1,0)!=0||tableByte(data,field,2,0)!=kind||scalarWidth(field,data,4)>=0||scalarWidth(field,data,6)>=0){return false;}
     if(!flatName(data,tableRef(data,field,0),name)){return false;}
     const children=scalarWidth(field,data,5);if(children>=0&&!flatVector(data,tableRef(data,field,5),0,4,4)){return false;}
-    const integer=flatTable(data,tableRef(data,field,3),[4,1]);if(!integer.Ok||tableByte(data,integer,1,0)!=1){return false;}
-    const width=scalarWidth(integer,data,0);return width>=0&&u32(data,width)==32;
+    if(kind==3){const floating=flatTable(data,tableRef(data,field,3),[2]);return widthBytes==8&&floating.Ok&&tableShort(data,floating,0,-1)==2;}
+    if(kind!=2){return false;}const integer=flatTable(data,tableRef(data,field,3),[4,1]);if(!integer.Ok||tableByte(data,integer,1,0)!=1){return false;}
+    const width=scalarWidth(integer,data,0);return width>=0&&u32(data,width)==widthBytes*8;
 }
-fn int32RecordRows(data:bytes,tablePos:int32,bodyBytes:int64,limit:int64)->int64{
+fn scalarRecordRows(data:bytes,tablePos:int32,bodyBytes:int64,limit:int64,widthBytes:int32)->int64{
     const record=flatTable(data,tablePos,[8,4,4,4,4]);if(!record.Ok||scalarWidth(record,data,3)>=0||scalarWidth(record,data,4)>=0){return -1;}
     const rows=tableLong(data,record,0,0);if(rows<0||rows>limit||rows>65536){return -1;}
     const nodes=tableRef(data,record,1);const buffers=tableRef(data,record,2);
     if(!flatVector(data,nodes,1,16,8)||!flatVector(data,buffers,2,16,8)){return -1;}
     if(u63(data,nodes+4)!=rows||u63(data,nodes+12)!=0){return -1;}
     // Explicit no validity bitmap, no compression or extra buffers.
-    if(u63(data,buffers+4)!=0||u63(data,buffers+12)!=0||u63(data,buffers+20)!=0||u63(data,buffers+28)!=rows*4){return -1;}
-    if(bodyBytes!=((rows*4+7)/8)*8){return -1;}return rows;
+    if(u63(data,buffers+4)!=0||u63(data,buffers+12)!=0||u63(data,buffers+20)!=0||u63(data,buffers+28)!=rows*(widthBytes as int64)){return -1;}
+    if(bodyBytes!=((rows*(widthBytes as int64)+7)/8)*8){return -1;}return rows;
 }
-// Exact one nonnullable signed int32 schema, 8-byte aligned V5 IPC stream,
-// one or more record batches and exact EOS. No general FlatBuffers/Arrow
-// support: nulls, dictionaries, compression, custom metadata, other columns,
-// other types, noncanonical layout and extra fields are refused.
-pub fn DecodeInt32ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Int32ColumnResult{
-    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144){return scalarFailure("invalid_scalar_scope");}
-    const data=batch.Data;var pos:int32=0;var schema=false;var records:int32=0;var total:int64=0;const values:List<int32> = List.New();
+
+class ScalarWindow { Offset:int32; Rows:int32; }
+class ScalarWindows { Ok:bool; Error:string; Rows:int64; Windows:List<ScalarWindow>; }
+fn badWindows(code:string)->ScalarWindows{return new ScalarWindows{Ok:false,Error:code,Rows:0,Windows:List.New()};}
+// Shared exact metadata/body validation before any typed values are returned.
+// Record windows contain offsets only, never a second whole IPC payload.
+fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,widthBytes:int32)->ScalarWindows{
+    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144||!((kind==2&&(widthBytes==4||widthBytes==8))||(kind==3&&widthBytes==8))){return badWindows("invalid_scalar_scope");}
+    const data=batch.Data;var pos:int32=0;var schema=false;var records:int32=0;var total:int64=0;const windows:List<ScalarWindow> = List.New();
     while(pos<data.Len()){
-        if(pos>data.Len()-8||u32(data,pos)!=4294967295){return scalarFailure("invalid_ipc_continuation");}
+        if(pos>data.Len()-8||u32(data,pos)!=4294967295){return badWindows("invalid_ipc_continuation");}
         const metaLen=u32(data,pos+4);pos+=8;
-        if(metaLen==0){if(pos!=data.Len()||!schema||records<1||total!=batch.RowCount){return scalarFailure("invalid_ipc_end_or_row_count");}return new Int32ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:total,Values:values};}
-        if(metaLen<8||metaLen>65536||metaLen%8!=0||metaLen>data.Len()-pos){return scalarFailure("invalid_ipc_metadata_length");}
+        if(metaLen==0){if(pos!=data.Len()||!schema||records<1||total!=batch.RowCount){return badWindows("invalid_ipc_end_or_row_count");}return new ScalarWindows{Ok:true,Error:"",Rows:total,Windows:windows};}
+        if(metaLen<8||metaLen>65536||metaLen%8!=0||metaLen>data.Len()-pos){return badWindows("invalid_ipc_metadata_length");}
         const metadata=data.Slice(pos,pos+(metaLen as int32));pos+=metaLen as int32;
-        const root=u32(metadata,0);if(root<4||root>metadata.Len()-4){return scalarFailure("invalid_flatbuffer_root");}
+        const root=u32(metadata,0);if(root<4||root>metadata.Len()-4){return badWindows("invalid_flatbuffer_root");}
         const message=flatTable(metadata,root as int32,[2,1,4,8,4]);
-        if(!message.Ok||tableShort(metadata,message,0,-1)!=4||scalarWidth(message,metadata,4)>=0){return scalarFailure("unsupported_ipc_message");}
-        const kind=tableByte(metadata,message,1,0);const header=tableRef(metadata,message,2);const bodyBytes=tableLong(metadata,message,3,0);
-        if(header<0||bodyBytes<0||bodyBytes>data.Len()-pos||bodyBytes%8!=0){return scalarFailure("invalid_ipc_body");}
-        if(kind==1&&!schema&&records==0&&bodyBytes==0){if(!int32Schema(metadata,header,expectedName)){return scalarFailure("unsupported_int32_schema");}schema=true;}
-        else if(kind==3&&schema){
-            if(records>=128){return scalarFailure("record_limit");}const rows=int32RecordRows(metadata,header,bodyBytes,(maxRows as int64)-total);
-            if(rows<0||rows>batch.RowCount-total){return scalarFailure("invalid_int32_record");}
-            for i in 0..(rows as int32){
-                const value=u32(data,pos+i*4);if(value<0){return scalarFailure("invalid_int32_body");}
-                var signed=value;if(value>=2147483648){signed=value-4294967296;}values.Push(signed as int32);
-            }
-            total+=rows;records+=1;
-        }else{return scalarFailure("unsupported_stream_order");}
+        if(!message.Ok||tableShort(metadata,message,0,-1)!=4||scalarWidth(message,metadata,4)>=0){return badWindows("unsupported_ipc_message");}
+        const headerKind=tableByte(metadata,message,1,0);const header=tableRef(metadata,message,2);const bodyBytes=tableLong(metadata,message,3,0);
+        if(header<0||bodyBytes<0||bodyBytes>data.Len()-pos||bodyBytes%8!=0){return badWindows("invalid_ipc_body");}
+        if(headerKind==1&&!schema&&records==0&&bodyBytes==0){if(!scalarSchema(metadata,header,expectedName,kind,widthBytes)){return badWindows("unsupported_scalar_schema");}schema=true;}
+        else if(headerKind==3&&schema){
+            if(records>=128){return badWindows("record_limit");}const rows=scalarRecordRows(metadata,header,bodyBytes,(maxRows as int64)-total,widthBytes);
+            if(rows<0||rows>batch.RowCount-total){return badWindows("invalid_scalar_record");}
+            windows.Push(new ScalarWindow{Offset:pos,Rows:rows as int32});total+=rows;records+=1;
+        }else{return badWindows("unsupported_stream_order");}
         pos+=bodyBytes as int32;
     }
-    return scalarFailure("missing_ipc_end");
+    return badWindows("missing_ipc_end");
+}
+// Exact one nonnullable signed int32 schema, V5 plain scalar subset.
+pub fn DecodeInt32ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Int32ColumnResult{
+    const parsed=scalarWindows(batch,expectedName,maxRows,2,4);if(!parsed.Ok){return scalarFailure(parsed.Error);}
+    const values:List<int32> = List.New();
+    for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);for i in 0..window.Rows{
+        const value=u32(batch.Data,window.Offset+i*4);if(value<0){return scalarFailure("invalid_int32_body");}
+        var signed=value;if(value>=2147483648){signed=value-4294967296;}values.Push(signed as int32);
+    }}
+    return new Int32ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Values:values};
+}
+pub class Int64ColumnResult { readonly Ok:bool; readonly Error:string; readonly Name:string; readonly Rows:int64; readonly Values:List<int64>; }
+pub class Float64ColumnResult { readonly Ok:bool; readonly Error:string; readonly Name:string; readonly Rows:int64; readonly Bits:bytes; }
+// Signed full-width values, never through JSON or float conversion.
+pub fn DecodeInt64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Int64ColumnResult{
+    const parsed=scalarWindows(batch,expectedName,maxRows,2,8);if(!parsed.Ok){return new Int64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Values:List.New()};}
+    const values:List<int64> = List.New();
+    for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);for i in 0..window.Rows{
+        const bits=binary.read_uint64_le(batch.Data,window.Offset+i*8);var value:int64=0;
+        if(bits<=9223372036854775807 as uint64){value=bits as int64;}else{value=-1-((18446744073709551615 as uint64-bits) as int64);}
+        values.Push(value);
+    }}
+    return new Int64ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Values:values};
+}
+// IEEE binary64 exact raw bits (including original NaN payload/signed zero).
+// Convert explicitly using Math.Float64FromBits on a supported caller lane;
+// do not route through the float value list that may canonicalize NaN.
+pub fn DecodeFloat64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Float64ColumnResult{
+    const parsed=scalarWindows(batch,expectedName,maxRows,3,8);if(!parsed.Ok){return new Float64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Bits:Bytes.New(0)};}
+    const bits=Bytes.New((parsed.Rows as int32)*8);var offset:int32=0;
+    for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);const count=window.Rows*8;
+        if(count>0&&!binary.copy(bits,offset,batch.Data,window.Offset,count)){return new Float64ColumnResult{Ok:false,Error:"invalid_float64_body",Name:"",Rows:0,Bits:Bytes.New(0)};}offset+=count;
+    }
+    return new Float64ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Bits:bits};
 }
