@@ -1,0 +1,199 @@
+import http;
+import jsonwire;
+import utf8;
+
+pub class Attempt { Id:string; Completed:bool; DurationMs:int64; StartTimeEpoch:int64; EndTimeEpoch:int64; LastUpdatedEpoch:int64; SparkVersion:string; }
+pub class Application { Id:string; Name:string; Attempts:List<Attempt>; }
+pub class Job { Id:int64; Name:string; Status:string; StageIds:List<int64>; Tasks:int64; Active:int64; Completed:int64; Failed:int64; Skipped:int64; Killed:int64; }
+pub class Stage {
+    Id:int64; AttemptId:int64; Name:string; Status:string; Tasks:int64; Active:int64; Completed:int64; Failed:int64; Killed:int64;
+    InputBytes:int64; OutputBytes:int64; ShuffleReadBytes:int64; ShuffleWriteBytes:int64; ExecutorRunTimeMs:int64;
+}
+pub class ApplicationsResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Apps:List<Application>; }
+pub class JobsResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Jobs:List<Job>; }
+pub class StagesResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Stages:List<Stage>; }
+pub class VersionResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Version:string; }
+class Document { Ok:bool; Value:json; }
+class ParsedApp { Ok:bool; Value:Application; }
+class ParsedJob { Ok:bool; Value:Job; }
+class ParsedStage { Ok:bool; Value:Stage; }
+const BodyLimit:int32=524288;
+const ListLimit:int32=256;
+fn AppFailure(code:string,status:int64,uncertain:bool)->ApplicationsResult{return new ApplicationsResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Apps:List.New()};}
+fn JobFailure(code:string,status:int64,uncertain:bool)->JobsResult{return new JobsResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Jobs:List.New()};}
+fn StageFailure(code:string,status:int64,uncertain:bool)->StagesResult{return new StagesResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Stages:List.New()};}
+fn VersionFailure(code:string,status:int64,uncertain:bool)->VersionResult{return new VersionResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Version:""};}
+fn SafeId(value:string,empty:bool)->bool{
+    const b=value.AsBytes();if(empty&&b.Len()==0){return true;}if(b.Len()<1||b.Len()>128||value=="."||value==".."){return false;}
+    for i in 0..b.Len(){const c=b[i];if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==95||c==45||c==46)){return false;}}
+    return true;
+}
+fn SafeText(value:string,limit:int32)->bool{
+    const b=value.AsBytes();if(b.Len()<1||b.Len()>limit||!utf8.valid(b)){return false;}
+    for i in 0..b.Len(){if((b[i]<32&&b[i]!=9&&b[i]!=10)||b[i]==127){return false;}}return true;
+}
+fn Digits(value:string)->int64{
+    const bytesValue=value.AsBytes();const result=jsonwire.read_i64_window(bytesValue,0,bytesValue.Len());
+    if(!result.ok||result.value<0||value!=ToString(result.value)){return -1;}return result.value;
+}
+fn Local(endpoint:string,timeoutMs:int32)->bool{
+    if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()>15||timeoutMs<1||timeoutMs>60000){return false;}
+    const port=Digits(endpoint.Substr(10,endpoint.Len()-10));return port>0&&port<=65535;
+}
+fn Scoped(app:string,attempt:string)->string{
+    if(!SafeId(app,false)||!SafeId(attempt,true)){return "";}
+    var result="/api/v1/applications/"+app;if(attempt!=""){result+="/"+attempt;}return result;
+}
+fn NumberId(value:int64)->bool{return value>=0&&value<=2147483647;}
+fn Limit(value:int32)->bool{return value>=1&&value<=ListLimit;}
+fn Parse(data:bytes)->Document{
+    const invalid=new Document{Ok:false,Value:Json.Null()};
+    if(data.Len()<1||data.Len()>BodyLimit){return invalid;}
+    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),BodyLimit,24,65536,256);if(!scan.ok){return invalid;}
+    // Monitoring summary profile deliberately excludes floating distributions:
+    // checked exact int64 numerical lexemes guarantee lossless DOM numbers.
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    return new Document{Ok:true,Value:Json.Parse(data.AsString())};
+}
+fn Text(v:json,key:string,limit:int32)->string{
+    const field=Json.Get(v,key);if(Json.Type(field)!="string"){return "";}const value=Json.AsString(field);if(!SafeText(value,limit)){return "";}return value;
+}
+fn Integer(v:json,key:string,min:int64,max:int64)->int64{
+    const field=Json.Get(v,key);if(Json.Type(field)!="int"){return -2;}const n=Json.AsI64(field);if(n<min||n>max){return -2;}return n;
+}
+fn Count(v:json,key:string)->int64{return Integer(v,key,0,2147483647);}
+fn BytesCount(v:json,key:string)->int64{return Integer(v,key,0,9223372036854775807);}
+fn EmptyApplication()->Application{return new Application{Id:"",Name:"",Attempts:List.New()};}
+fn ParseApp(v:json)->ParsedApp{
+    const invalid=new ParsedApp{Ok:false,Value:EmptyApplication()};
+    if(Json.Type(v)!="object"){return invalid;}
+    const id=Text(v,"id",128);const name=Text(v,"name",2048);const attempts=Json.Get(v,"attempts");
+    if(!SafeId(id,false)||name==""||Json.Type(attempts)!="array"||Json.Len(attempts)>32){return invalid;}
+    const result:List<Attempt> = List.New();const seen:Map<string,bool> = Map.New();
+    for i in 0..Json.Len(attempts){
+        const entry=Json.Get(attempts,"["+ToString(i)+"]");if(Json.Type(entry)!="object"){return invalid;}
+        const field=Json.Get(entry,"attemptId");var attempt="";
+        if(Json.Type(field)=="string"){attempt=Json.AsString(field);if(!SafeId(attempt,false)){return invalid;}}else if(Json.Type(field)!="null"){return invalid;}
+        const done=Json.Get(entry,"completed");
+        const duration=Integer(entry,"duration",-1,9223372036854775807);
+        const start=Integer(entry,"startTimeEpoch",0,9223372036854775807);
+        const end=Integer(entry,"endTimeEpoch",-1,9223372036854775807);
+        const updated=Integer(entry,"lastUpdatedEpoch",-1,9223372036854775807);
+        const version=Text(entry,"appSparkVersion",128);
+        if(Json.Type(done)!="bool"||duration< -1||start<0||end< -1||updated< -1||version==""||seen.Has(attempt)||(attempt==""&&Json.Len(attempts)>1)){return invalid;}
+        seen.Set(attempt,true);
+        result.Push(new Attempt{Id:attempt,Completed:Json.AsBool(done),DurationMs:duration,StartTimeEpoch:start,EndTimeEpoch:end,LastUpdatedEpoch:updated,SparkVersion:version});
+    }
+    return new ParsedApp{Ok:true,Value:new Application{Id:id,Name:name,Attempts:result}};
+}
+fn EmptyJob()->Job{return new Job{Id:-1,Name:"",Status:"",StageIds:List.New(),Tasks:0,Active:0,Completed:0,Failed:0,Skipped:0,Killed:0};}
+fn ParseJob(v:json)->ParsedJob{
+    const invalid=new ParsedJob{Ok:false,Value:EmptyJob()};if(Json.Type(v)!="object"){return invalid;}
+    const id=Count(v,"jobId");const name=Text(v,"name",2048);const status=Text(v,"status",32);
+    const tasks=Count(v,"numTasks");const active=Count(v,"numActiveTasks");const complete=Count(v,"numCompletedTasks");const failed=Count(v,"numFailedTasks");const skipped=Count(v,"numSkippedTasks");const killed=Count(v,"numKilledTasks");
+    const raw=Json.Get(v,"stageIds");
+    if(id<0||name==""||!(status=="RUNNING"||status=="SUCCEEDED"||status=="FAILED"||status=="UNKNOWN")||tasks<0||active<0||complete<0||failed<0||skipped<0||killed<0||Json.Type(raw)!="array"||Json.Len(raw)>256){return invalid;}
+    const ids:List<int64> = List.New();const seen:Map<int64,bool> = Map.New();
+    for i in 0..Json.Len(raw){const item=Json.Get(raw,"["+ToString(i)+"]");if(Json.Type(item)!="int"){return invalid;}const stage=Json.AsI64(item);if(!NumberId(stage)||seen.Has(stage)){return invalid;}seen.Set(stage,true);ids.Push(stage);}
+    return new ParsedJob{Ok:true,Value:new Job{Id:id,Name:name,Status:status,StageIds:ids,Tasks:tasks,Active:active,Completed:complete,Failed:failed,Skipped:skipped,Killed:killed}};
+}
+fn EmptyStage()->Stage{return new Stage{Id:-1,AttemptId:-1,Name:"",Status:"",Tasks:0,Active:0,Completed:0,Failed:0,Killed:0,InputBytes:0,OutputBytes:0,ShuffleReadBytes:0,ShuffleWriteBytes:0,ExecutorRunTimeMs:0};}
+fn ParseStage(v:json)->ParsedStage{
+    const invalid=new ParsedStage{Ok:false,Value:EmptyStage()};if(Json.Type(v)!="object"){return invalid;}
+    const id=Count(v,"stageId");const attempt=Count(v,"attemptId");const name=Text(v,"name",2048);const status=Text(v,"status",32);
+    const tasks=Count(v,"numTasks");const active=Count(v,"numActiveTasks");const complete=Count(v,"numCompleteTasks");const failed=Count(v,"numFailedTasks");const killed=Count(v,"numKilledTasks");
+    const input=BytesCount(v,"inputBytes");const output=BytesCount(v,"outputBytes");const readBytes=BytesCount(v,"shuffleReadBytes");const writeBytes=BytesCount(v,"shuffleWriteBytes");const runtime=BytesCount(v,"executorRunTime");
+    if(id<0||attempt<0||name==""||!(status=="ACTIVE"||status=="COMPLETE"||status=="PENDING"||status=="FAILED"||status=="SKIPPED")||tasks<0||active<0||complete<0||failed<0||killed<0||input<0||output<0||readBytes<0||writeBytes<0||runtime<0){return invalid;}
+    return new ParsedStage{Ok:true,Value:new Stage{Id:id,AttemptId:attempt,Name:name,Status:status,Tasks:tasks,Active:active,Completed:complete,Failed:failed,Killed:killed,InputBytes:input,OutputBytes:output,ShuffleReadBytes:readBytes,ShuffleWriteBytes:writeBytes,ExecutorRunTimeMs:runtime}};
+}
+fn AsPage(v:json,single:bool)->json{
+    if(!single){return Json.Get(v,"");}if(Json.Type(v)!="object"){return Json.Null();}
+    const array=Json.Array();Json.Push(array,v);return array;
+}
+pub fn DecodeApplications(data:bytes,maxEntries:int32,expectedId:string)->ApplicationsResult{
+    if(!Limit(maxEntries)||!SafeId(expectedId,true)){return AppFailure("invalid_scope",0,false);}
+    const doc=Parse(data);if(!doc.Ok){return AppFailure("invalid_document",0,false);}
+    const raw=AsPage(doc.Value,expectedId!="");if(Json.Type(raw)!="array"||Json.Len(raw)>maxEntries){return AppFailure("invalid_page",0,false);}
+    const items:List<Application> = List.New();const seen:Map<string,bool> = Map.New();
+    for i in 0..Json.Len(raw){const entry=ParseApp(Json.Get(raw,"["+ToString(i)+"]"));if(!entry.Ok||seen.Has(entry.Value.Id)||(expectedId!=""&&entry.Value.Id!=expectedId)){return AppFailure("application_scope_or_schema",0,false);}seen.Set(entry.Value.Id,true);items.Push(entry.Value);}
+    return new ApplicationsResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Apps:items};
+}
+pub fn DecodeJobs(data:bytes,maxEntries:int32,expectedId:int64)->JobsResult{
+    if(!Limit(maxEntries)||(expectedId!= -1&&!NumberId(expectedId))){return JobFailure("invalid_scope",0,false);}
+    const doc=Parse(data);if(!doc.Ok){return JobFailure("invalid_document",0,false);}
+    const raw=AsPage(doc.Value,expectedId>=0);if(Json.Type(raw)!="array"||Json.Len(raw)>maxEntries){return JobFailure("invalid_page",0,false);}
+    const items:List<Job> = List.New();const seen:Map<int64,bool> = Map.New();
+    for i in 0..Json.Len(raw){const entry=ParseJob(Json.Get(raw,"["+ToString(i)+"]"));if(!entry.Ok||seen.Has(entry.Value.Id)||(expectedId>=0&&entry.Value.Id!=expectedId)){return JobFailure("job_scope_or_schema",0,false);}seen.Set(entry.Value.Id,true);items.Push(entry.Value);}
+    return new JobsResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Jobs:items};
+}
+pub fn DecodeStages(data:bytes,maxEntries:int32,expectedStage:int64,expectedAttempt:int64)->StagesResult{
+    if(!Limit(maxEntries)||(expectedStage!= -1&&!NumberId(expectedStage))||(expectedAttempt!= -1&&(!NumberId(expectedAttempt)||expectedStage<0))){return StageFailure("invalid_scope",0,false);}
+    const doc=Parse(data);if(!doc.Ok){return StageFailure("invalid_document",0,false);}
+    const raw=AsPage(doc.Value,expectedAttempt>=0);if(Json.Type(raw)!="array"||Json.Len(raw)>maxEntries){return StageFailure("invalid_page",0,false);}
+    const items:List<Stage> = List.New();const seen:Map<string,bool> = Map.New();
+    for i in 0..Json.Len(raw){
+        const entry=ParseStage(Json.Get(raw,"["+ToString(i)+"]"));
+        const key=ToString(entry.Value.Id)+":"+ToString(entry.Value.AttemptId);
+        if(!entry.Ok||seen.Has(key)||(expectedStage>=0&&entry.Value.Id!=expectedStage)||(expectedAttempt>=0&&entry.Value.AttemptId!=expectedAttempt)){return StageFailure("stage_scope_or_schema",0,false);}
+        seen.Set(key,true);items.Push(entry.Value);
+    }
+    return new StagesResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Stages:items};
+}
+fn Fetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,BodyLimit+65536);}
+fn JsonReply(reply:http.BoundedBinaryFetchResult)->bool{
+    return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";
+}
+fn FetchApps(endpoint:string,target:string,maxEntries:int32,expected:string,timeoutMs:int32)->ApplicationsResult{
+    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return AppFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!JsonReply(reply)){return AppFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeApplications(reply.Response.Body,maxEntries,expected);if(!result.Ok){return AppFailure(result.Error,reply.Response.Status,false);}return result;
+}
+fn FetchJobs(endpoint:string,target:string,maxEntries:int32,expected:int64,timeoutMs:int32)->JobsResult{
+    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return JobFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!JsonReply(reply)){return JobFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeJobs(reply.Response.Body,maxEntries,expected);if(!result.Ok){return JobFailure(result.Error,reply.Response.Status,false);}return result;
+}
+fn FetchStages(endpoint:string,target:string,maxEntries:int32,stage:int64,attempt:int64,timeoutMs:int32)->StagesResult{
+    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return StageFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!JsonReply(reply)){return StageFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeStages(reply.Response.Body,maxEntries,stage,attempt);if(!result.Ok){return StageFailure(result.Error,reply.Response.Status,false);}return result;
+}
+pub fn ListApplicationsLocal(endpoint:string,status:string,maxEntries:int32,timeoutMs:int32)->ApplicationsResult{
+    if(!Local(endpoint,timeoutMs)||!Limit(maxEntries)||!(status==""||status=="running"||status=="completed")){return AppFailure("invalid_local_scope",0,false);}
+    var target="/api/v1/applications?limit="+ToString(maxEntries);if(status!=""){target+="&status="+status;}
+    return FetchApps(endpoint,target,maxEntries,"",timeoutMs);
+}
+pub fn GetApplicationLocal(endpoint:string,app:string,timeoutMs:int32)->ApplicationsResult{
+    const base=Scoped(app,"");if(!Local(endpoint,timeoutMs)||base==""){return AppFailure("invalid_local_scope",0,false);}
+    return FetchApps(endpoint,base,1,app,timeoutMs);
+}
+pub fn ListJobsLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->JobsResult{
+    const base=Scoped(app,attempt);
+    if(!Local(endpoint,timeoutMs)||base==""||!Limit(maxEntries)||!(status==""||status=="running"||status=="succeeded"||status=="failed"||status=="unknown")){return JobFailure("invalid_local_scope",0,false);}
+    var target=base+"/jobs";if(status!=""){target+="?status="+status;}return FetchJobs(endpoint,target,maxEntries,-1,timeoutMs);
+}
+pub fn GetJobLocal(endpoint:string,app:string,attempt:string,jobId:int64,timeoutMs:int32)->JobsResult{
+    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(jobId)){return JobFailure("invalid_local_scope",0,false);}
+    return FetchJobs(endpoint,base+"/jobs/"+ToString(jobId),1,jobId,timeoutMs);
+}
+pub fn ListStagesLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->StagesResult{
+    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!Limit(maxEntries)||!(status==""||status=="active"||status=="complete"||status=="pending"||status=="failed")){return StageFailure("invalid_local_scope",0,false);}
+    var target=base+"/stages?details=false&withSummaries=false";if(status!=""){target+="&status="+status;}return FetchStages(endpoint,target,maxEntries,-1,-1,timeoutMs);
+}
+pub fn ListStageAttemptsLocal(endpoint:string,app:string,attempt:string,stageId:int64,maxEntries:int32,timeoutMs:int32)->StagesResult{
+    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(stageId)||!Limit(maxEntries)){return StageFailure("invalid_local_scope",0,false);}
+    return FetchStages(endpoint,base+"/stages/"+ToString(stageId)+"?details=false&withSummaries=false",maxEntries,stageId,-1,timeoutMs);
+}
+pub fn GetStageAttemptLocal(endpoint:string,app:string,attempt:string,stageId:int64,stageAttemptId:int64,timeoutMs:int32)->StagesResult{
+    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(stageId)||!NumberId(stageAttemptId)){return StageFailure("invalid_local_scope",0,false);}
+    return FetchStages(endpoint,base+"/stages/"+ToString(stageId)+"/"+ToString(stageAttemptId)+"?details=false&withSummaries=false",1,stageId,stageAttemptId,timeoutMs);
+}
+pub fn GetVersionLocal(endpoint:string,timeoutMs:int32)->VersionResult{
+    if(!Local(endpoint,timeoutMs)){return VersionFailure("invalid_local_scope",0,false);}
+    const reply=Fetch(endpoint,"/api/v1/version",timeoutMs);
+    if(!reply.TransportOk){return VersionFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!JsonReply(reply)){return VersionFailure("status_or_media_type",reply.Response.Status,false);}
+    const doc=Parse(reply.Response.Body);if(!doc.Ok||Json.Type(doc.Value)!="object"){return VersionFailure("invalid_document",200,false);}
+    const v=Text(doc.Value,"spark",128);if(v==""){return VersionFailure("invalid_version",200,false);}
+    return new VersionResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Version:v};
+}

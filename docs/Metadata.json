@@ -1,0 +1,214 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-spark::class:Attempt",
+      "en": {
+        "summary": "Typed Spark application attempt.",
+        "details": "Optional empty ID for single no-attempt mode, completion/timing/version. Millisecond epochs and duration exact int64."
+      },
+      "zh-CN": {
+        "summary": "类型化Spark应用尝试。",
+        "details": "单个无尝试模式ID可空，完成时间版本，毫秒时间和持续精确int64。"
+      }
+    },
+    {
+      "id": "wang-spark::class:Application",
+      "en": {
+        "summary": "Typed Spark application descriptor.",
+        "details": "Stable app ID/name and bounded ordered attempts; no environment or user identity data."
+      },
+      "zh-CN": {
+        "summary": "类型化Spark应用描述。",
+        "details": "稳定应用ID名称及有界有序尝试，无环境用户身份数据。"
+      }
+    },
+    {
+      "id": "wang-spark::class:Job",
+      "en": {
+        "summary": "Typed Spark job monitoring summary.",
+        "details": "ID/status/name, bounded stage IDs, task counters; no claim counters sum or execution."
+      },
+      "zh-CN": {
+        "summary": "类型化Spark任务监控摘要。",
+        "details": "ID状态名称、有界阶段ID及任务计数；不保证计数求和或执行。"
+      }
+    },
+    {
+      "id": "wang-spark::class:Stage",
+      "en": {
+        "summary": "Typed stage attempt summary.",
+        "details": "Exact stage+attempt identity, task counts and input/output/shuffle bytes/runtime int64; no tasks/quantiles."
+      },
+      "zh-CN": {
+        "summary": "类型化阶段尝试摘要。",
+        "details": "精确阶段及尝试身份、任务数和输入输出shuffle字节运行时int64；无任务分位数。"
+      }
+    },
+    {
+      "id": "wang-spark::class:ApplicationsResult",
+      "en": {
+        "summary": "Bounded application page or failure.",
+        "details": "One-entry list for detail; check Ok/status/UnknownOutcome; failure empty."
+      },
+      "zh-CN": {
+        "summary": "有界应用页或失败。",
+        "details": "详情为单项列表；检查Ok状态不确定性，失败为空。"
+      }
+    },
+    {
+      "id": "wang-spark::class:JobsResult",
+      "en": {
+        "summary": "Bounded job page or failure.",
+        "details": "One-entry list for detail, no partial rows or remote error payload."
+      },
+      "zh-CN": {
+        "summary": "有界任务页或失败。",
+        "details": "详情单项列表，无部分行或远程错误正文。"
+      }
+    },
+    {
+      "id": "wang-spark::class:StagesResult",
+      "en": {
+        "summary": "Bounded stage attempt page or failure.",
+        "details": "Exact stage/attempt identities; no partial results on rejection."
+      },
+      "zh-CN": {
+        "summary": "有界阶段尝试页或失败。",
+        "details": "精确阶段尝试身份，拒绝无部分结果。"
+      }
+    },
+    {
+      "id": "wang-spark::class:VersionResult",
+      "en": {
+        "summary": "Spark version outcome.",
+        "details": "Check success before using server version; no authentication assurance."
+      },
+      "zh-CN": {
+        "summary": "Spark版本结果。",
+        "details": "使用服务器版本前检查成功，不提供认证保证。"
+      }
+    },
+    {
+      "id": "wang-spark::function:DecodeApplications",
+      "en": {
+        "summary": "Decode strict application REST subset.",
+        "details": "List or exact object by expectedId, ≤256 app items and32 attempts per app; duplicate IDs reject."
+      },
+      "zh-CN": {
+        "summary": "解码严格应用REST子集。",
+        "details": "按expectedId列表或精确对象，≤256应用项及每应用32尝试，重复ID拒绝。"
+      }
+    },
+    {
+      "id": "wang-spark::function:DecodeJobs",
+      "en": {
+        "summary": "Decode strict job REST subset.",
+        "details": "Expected -1 list, else exact object; bounded stage IDs and integer counters, unique job IDs."
+      },
+      "zh-CN": {
+        "summary": "解码严格任务REST子集。",
+        "details": "预期-1为列表否则精确对象；有界阶段ID及整数计数，任务ID唯一。"
+      }
+    },
+    {
+      "id": "wang-spark::function:DecodeStages",
+      "en": {
+        "summary": "Decode strict stage REST subset.",
+        "details": "Expected stage/attempt specify all, stage attempts, or exact detail; exact int64 counters and no duplicates."
+      },
+      "zh-CN": {
+        "summary": "解码严格阶段REST子集。",
+        "details": "预期阶段尝试设定全部阶段、阶段尝试或精确详情；精确int64计数无重复。"
+      }
+    },
+    {
+      "id": "wang-spark::function:GetVersionLocal",
+      "en": {
+        "summary": "Read exact local REST version.",
+        "details": "Synthetic local-loopback GET only; HTTP200 JSON, no redirects or credentials."
+      },
+      "zh-CN": {
+        "summary": "读取精确本地REST版本。",
+        "details": "仅合成本地回环GET；HTTP200 JSON，无跳转凭据。"
+      }
+    },
+    {
+      "id": "wang-spark::function:ListApplicationsLocal",
+      "en": {
+        "summary": "Fetch bounded local applications.",
+        "details": "Optional running/completed filter + server limit, local entry cap; no remote auth."
+      },
+      "zh-CN": {
+        "summary": "获取有界本地应用。",
+        "details": "可选运行完成筛选加服务端限制，本地项上限；无远程认证。"
+      }
+    },
+    {
+      "id": "wang-spark::function:GetApplicationLocal",
+      "en": {
+        "summary": "Fetch exact local application ID.",
+        "details": "Valid ASCII path segment and exact returned app ID, bounded attempts."
+      },
+      "zh-CN": {
+        "summary": "获取精确本地应用ID。",
+        "details": "有效ASCII路径段及精确返回应用ID，有界尝试。"
+      }
+    },
+    {
+      "id": "wang-spark::function:ListJobsLocal",
+      "en": {
+        "summary": "Fetch scoped bounded job summaries.",
+        "details": "Exact app/optional attempt segments and allowed state filter; no arbitrary path."
+      },
+      "zh-CN": {
+        "summary": "获取有范围有界任务摘要。",
+        "details": "精确应用可选尝试段及允许状态筛选；无任意路径。"
+      }
+    },
+    {
+      "id": "wang-spark::function:GetJobLocal",
+      "en": {
+        "summary": "Fetch one exact scoped job detail.",
+        "details": "Nonnegative signed32 ID, validate returned ID, no job execution."
+      },
+      "zh-CN": {
+        "summary": "获取一个精确有范围的任务详情。",
+        "details": "非负有符号32位ID，校验返回ID；不执行任务。"
+      }
+    },
+    {
+      "id": "wang-spark::function:ListStagesLocal",
+      "en": {
+        "summary": "Fetch bounded stage monitoring summaries.",
+        "details": "Explicit detail/summary false, allowed status filters, no tasks or quantiles."
+      },
+      "zh-CN": {
+        "summary": "获取有界阶段监控摘要。",
+        "details": "显式详情摘要false，允许状态筛选，无任务或分位数。"
+      }
+    },
+    {
+      "id": "wang-spark::function:ListStageAttemptsLocal",
+      "en": {
+        "summary": "Fetch attempts of one requested stage.",
+        "details": "Exact scoped stage ID and each returned stage, bounded unique attempt list."
+      },
+      "zh-CN": {
+        "summary": "获取一个请求阶段的尝试。",
+        "details": "精确范围阶段ID及各返回阶段，有界唯一尝试列表。"
+      }
+    },
+    {
+      "id": "wang-spark::function:GetStageAttemptLocal",
+      "en": {
+        "summary": "Fetch one exact stage-attempt summary.",
+        "details": "Exact both stage/attempt IDs, no task data, bounded local response."
+      },
+      "zh-CN": {
+        "summary": "获取一个精确阶段尝试摘要。",
+        "details": "精确阶段及尝试ID，无任务数据，有界本地响应。"
+      }
+    }
+  ]
+}

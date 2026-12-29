@@ -1,0 +1,29 @@
+---
+name: wang-spark
+description: Bounded typed Spark REST v1 monitoring applications/attempts/jobs/stages in Wang; trusted synthetic IPv4 loopback only. Not Spark Connect, compute or job submission.
+---
+
+Read wang.toml, wang.lock, README.md and src/Lib.wang. Exact HTTP
+10438542735efc1cada32c6839fe6da36e35032d; retain reviewed dependency pins.
+
+- GetVersionLocal; ListApplicationsLocal/GetApplicationLocal expose exact
+  app/attempt summary. ListJobsLocal/GetJobLocal expose job IDs/task counts.
+  ListStagesLocal/ListStageAttemptsLocal/GetStageAttemptLocal expose
+  stageId+attemptId, details=false and withSummaries=false. No remote
+  credential intake, arbitrary path, redirects or retries; only explicit
+  127.0.0.1:port synthetic diagnostic endpoints.
+- DecodeApplications/DecodeJobs/DecodeStages: JSON scanner 512KiB/depth24/
+  tokens65536/keys256; exact unique decoded keys and signed64 integer
+  lexemes; max256 list items,32 application attempts,256 job stage IDs.
+  No partial results; use list/single expected ID contract in README.
+- Distinguish Ok/Error/HTTP status/UnknownOutcome; retention and snapshot
+  consistency are Spark server policy. Do not expose raw error/environment
+  data or assume historical completeness.
+- Job submission, cancellation, TLS, remote authentication, Spark Connect
+  DataFrames/gRPC execution and live cluster are not implemented here.
+
+Run wang check .; wang test tests/Monitoring.test.wang --strict -j 1 and
+--strict --native -j 1; WANG_GATE_COMPILER=wang python3 -B
+integration/RunLocalPeer.py. Bounded local owned fixture only. Actual
+receipts README. Regenerate bilingual API with tools/GenerateApi.py
+--wang-root ../wang --wang <reviewed-compiler>, then --check.

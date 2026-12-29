@@ -1,0 +1,6 @@
+/build/
+/target/
+/.cache/
+*.exe
+*.log
+__pycache__/

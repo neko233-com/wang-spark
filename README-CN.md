@@ -1,0 +1,30 @@
+# wang-spark
+
+[English](README.md) | 简体中文 | [API](docs/api/zh-CN/index.html)
+
+Wang 实现的有界 Spark REST v1 只读监控。当前仅显式可信合成IPv4
+回环HTTP端点，**不是Spark计算引擎、Spark Connect/DataFrame/gRPC、
+任务提交器或生产远程认证客户端**。
+
+- GetVersionLocal：版本；ListApplicationsLocal/GetApplicationLocal：
+  应用及attempt元数据，区分精确应用ID、尝试ID、完成状态及毫秒时间。
+- ListJobsLocal/GetJobLocal：严格应用/尝试路径，保留任务状态、
+  数量及stage IDs，单个详情核对返回ID。
+- ListStagesLocal/ListStageAttemptsLocal/GetStageAttemptLocal：
+  阶段及尝试精确身份，details=false、withSummaries=false，
+  保留任务计数、有符号64位输入输出shuffle字节及执行毫秒数。
+- DecodeApplications/DecodeJobs/DecodeStages：严格有界JSON，
+  拒绝重复解码键、错误身份、超限、小数指数及越界整数，不返回部分。
+  512KiB文档，深度24、65536 token、每对象256键，
+  列表≤256、每应用尝试≤32、任务阶段ID≤256。
+- 仅127.0.0.1:port，受限ASCII ID，不支持任意路径或参数、
+  凭据、自动跳转和重试；HTTP200 JSON及明确不确定结果。
+  Spark历史保留策略可能省略旧数据，非完整历史或跨端点一致快照。
+
+实际精确 Wang1.0.10 macOS arm64，严格所有权，纯元数据测试
+VM/Native各4/4；独立Python回环报文VM/Native各20/20，
+包含错误ID、重复JSON、超限、非正确媒体/状态、跳转、截断、超时、
+精确9007199254740993指标。未使用真实集群、账号或超大数据。
+参见[英文契约及命令](README.md)、[PLAN](PLAN.md)。
+精确HTTP依赖冷安装及严格检查/VM4/4，v3锁字节不变；API真实检查
+51项声明，19项双语语义审阅，32项仅结构，两种语言锚点及确定性检查通过。
