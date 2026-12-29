@@ -83,6 +83,9 @@ func main() {
 			ca = "wrong.der"
 		}
 		child := exec.Command(os.Args[1], mode, endpoint, host, ca)
+		if os.Getenv("CWANG") == "0" {
+			child.Env = []string{"CWANG=0", "PATH="}
+		}
 		require(child.Start() == nil)
 		listener.SetDeadline(time.Now().Add(2 * time.Second))
 		conn, e := listener.Accept()
