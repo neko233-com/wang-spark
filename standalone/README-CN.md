@@ -1,0 +1,28 @@
+# wang-spark-standalone
+
+[English](README.md) | 简体中文 | [API](docs/api/zh-CN/index.html)
+
+独立可选Spark Standalone REST v1提交/状态**合成回环诊断**子包。
+根wang-spark仍只读监控，必须显式导入控制子包。无真实Spark、JAR
+运行、用户任务修改、kill、远程凭据、Spark Connect/DataFrame。
+
+- BuildSubmission：独立批准的精确REST地址、制品URI、主类及主节点。
+  仅127.0.0.1端点与spark://127.0.0.1:port；词法规范file:/...jar，
+  拒绝远程URI、目录穿越和内部Spark deploy launcher；
+  有界参数、128..4096MiB及1..16核，固定五项属性，空环境。
+  不读取JAR或真实文件，不执行任务。生成有界JSON和绑定端点/正文SHA指纹。
+- SubmitLocal：需显式admitted和调用方批准的精确指纹，重建描述后
+  比较，拒绝变更或未经授权派发；一次POST，无跳转、重试或重放。
+  明确协议成功且安全driver ID或明确拒绝才是已知结果；
+  派发后HTTP错误、无效、重复或截断结果标记UnknownOutcome，
+  必须核对，不能自动重试。成功回执不等于任务完成。
+- StatusLocal：精确driver ID及固定GET，匹配返回ID和状态枚举。
+  无自动轮询、kill、任意路径、远程消息/日志导出。
+- JSON严格唯一解码键，64KiB/深度8/4096 token/每对象64键，
+  线上响应≤128KiB，提交JSON≤48KiB、超时1..60000ms。
+  诊断明文仅合成本地端点，绝不能指向真实Spark集群或使用秘密参数。
+
+实际Wang1.0.10 macOS arm64，严格所有权、纯VM/Native各4/4，
+独立实际合成报文VM/Native各13/13，未经批准及指纹/制品不匹配
+无网络连接，VM/Native精确指纹相同。未访问真实集群、制品或任务。
+复现见[英文契约](README.md)。

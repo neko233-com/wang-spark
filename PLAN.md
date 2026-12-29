@@ -8,7 +8,9 @@
 - [x] Optional verified native TLS1.3 read-only adapter with closed target builder, private transport, independent synthetic peer.
 - [x] Exact same-source public TLS child cold install and source-provenance API proof (four v3 rows unchanged).
 - [ ] Actual disposable Spark service/auth integration.
-- [ ] Standalone REST submission/status with explicit application/artifact and authority, separately typed no hidden retry; kill only explicit authorized request.
+- [x] Separate typed standalone synthetic loopback submission/status, explicit artifact/class/master/endpoint and approval fingerprint, no retry.
+- [ ] Standalone exact public cold child installation proof.
+- [ ] Actual verified secure standalone control against authorized disposable Spark service; kill only separately explicit authorized request.
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
 - [ ] Spark Connect plan/data execution is separate protocol work, not a monitoring claim.
 - [ ] Windows x64/Linux x64 native platform acceptance.

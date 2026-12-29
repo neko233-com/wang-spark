@@ -30,3 +30,7 @@ receipts README. Regenerate bilingual API with tools/GenerateApi.py
 - PrepareMonitoringTarget and DecodeVersion are pure; generic internal fetch
   is private. Optional native HTTPS read-only child https/README.md, explicit
   same-source Spark root+child and locked HTTP root+child, no auth/submission.
+- Optional separate standalone diagnostic control child
+  standalone/README.md; root monitor still read-only. Explicit caller-approved
+  artifact/main/master/endpoint and rebuilt exact fingerprint; synthetic
+  loopback create/status only, no real job, kill, arbitrary config or retry.

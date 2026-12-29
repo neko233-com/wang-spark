@@ -115,3 +115,14 @@ Native verified TLS child actual Kiri19/19; root shared target/metadata
 refactor pure VM/native5/5 and all existing local20/20 each, private
 transport compile rejection. Root current API48/21 reviewed, child8/8
 reviewed, exact checked contents/determinism. No real cluster or user auth.
+
+## Optional standalone diagnostic control
+
+Separate [wang-spark-standalone](standalone/README.md) child: pure typed
+explicit approved artifact/main/master/endpoint and exact SHA approval
+fingerprint; one synthetic loopback POST create, exact GET driver status.
+No arbitrary properties/env/shell, remote credential, real JAR read/job,
+kill, redirect or retry. Unexpected post-dispatch result unknown. Root
+monitor and native HTTPS monitor remain read-only. Actual strict child,
+VM/native4/4 pure, independent13/13 local wire each, no-dispatch negatives,
+identical cross-lane synthetic approval fingerprint. Child API10/9 reviewed.

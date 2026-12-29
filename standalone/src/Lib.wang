@@ -1,0 +1,128 @@
+import http;
+import jsonwire;
+import utf8;
+
+pub class SubmissionSpec {
+    ArtifactUri:string; MainClass:string; MasterUri:string; AppName:string; ClientSparkVersion:string;
+    DriverMemoryMiB:int32; DriverCores:int32; Args:List<string>;
+}
+pub class SubmissionPlan { Ok:bool; Error:string; Body:bytes; Fingerprint:string; }
+pub class CreateResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; SubmissionId:string; ServerSparkVersion:string; }
+pub class StatusResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; SubmissionId:string; DriverState:string; ServerSparkVersion:string; }
+class Document { Ok:bool; Value:json; }
+const MaxResponse:int32=65536;
+const MaxRequest:int32=49152;
+fn invalidPlan(code:string)->SubmissionPlan{return new SubmissionPlan{Ok:false,Error:code,Body:Bytes.New(0),Fingerprint:""};}
+fn invalidCreate(code:string,status:int64,uncertain:bool)->CreateResult{return new CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,SubmissionId:"",ServerSparkVersion:""};}
+fn invalidStatus(code:string,status:int64,uncertain:bool)->StatusResult{return new StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,SubmissionId:"",DriverState:"",ServerSparkVersion:""};}
+fn digits(value:string)->int64{
+    const b=value.AsBytes();const parsed=jsonwire.read_i64_window(b,0,b.Len());
+    if(!parsed.ok||parsed.value<0||value!=ToString(parsed.value)){return -1;}return parsed.value;
+}
+fn loopback(endpoint:string)->bool{
+    if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()>15){return false;}
+    const port=digits(endpoint.Substr(10,endpoint.Len()-10));return port>=1&&port<=65535;
+}
+fn safeText(value:string,limit:int32,empty:bool)->bool{
+    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!utf8.valid(b)||value.Contains(Crypto.HexDecode("247b"))){return false;}
+    for i in 0..b.Len(){if(b[i]<32||b[i]==127){return false;}}return true;
+}
+fn identifier(value:string,max:int32)->bool{
+    const b=value.AsBytes();if(b.Len()<1||b.Len()>max||value=="."||value==".."){return false;}
+    for i in 0..b.Len(){const c=b[i];if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==95||c==45||c==46)){return false;}}
+    return true;
+}
+fn jarUri(value:string)->bool{
+    if(!value.StartsWith("file:/")||value.StartsWith("file://")||!value.EndsWith(".jar")||value.Len()>1024){return false;}
+    const path=value.Substr(6,value.Len()-6);const pieces=path.Split("/");
+    for i in 0..pieces.Len(){if(!identifier(pieces.Get(i),128)){return false;}}return true;
+}
+fn mainClass(value:string)->bool{
+    if(value.Len()<1||value.Len()>256||value.StartsWith("org.apache.spark.deploy.")){return false;}
+    const parts=value.Split(".");
+    for i in 0..parts.Len(){const b=parts.Get(i).AsBytes();if(b.Len()<1){return false;}
+        for j in 0..b.Len(){const c=b[j];const letter=(c>=65&&c<=90)||(c>=97&&c<=122)||c==95||c==36;if(!(letter||(j>0&&c>=48&&c<=57))){return false;}}
+    }return true;
+}
+fn submissionId(value:string)->bool{return value.StartsWith("driver-")&&value.Len()>7&&identifier(value,128);}
+fn state(value:string)->bool{return value=="SUBMITTED"||value=="RUNNING"||value=="FINISHED"||value=="RELAUNCHING"||value=="UNKNOWN"||value=="KILLED"||value=="FAILED"||value=="ERROR";}
+fn parse(data:bytes)->Document{
+    const invalid=new Document{Ok:false,Value:Json.Null()};
+    if(data.Len()<1||data.Len()>MaxResponse){return invalid;}
+    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),MaxResponse,8,4096,64);
+    if(!scan.ok){return invalid;}
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    const doc=Json.Parse(data.AsString());if(Json.Type(doc)!="object"){return invalid;}return new Document{Ok:true,Value:doc};
+}
+fn text(v:json,key:string,limit:int32)->string{
+    const field=Json.Get(v,key);if(Json.Type(field)!="string"){return "";}const value=Json.AsString(field);if(!safeText(value,limit,false)){return "";}return value;
+}
+// Pure typed plan; caller supplies independently approved master/artifact/
+// main class. Never loads or executes the JAR or contacts a server.
+pub fn BuildSubmission(endpoint:string,spec:SubmissionSpec,approvedArtifact:string,approvedMainClass:string,approvedMaster:string)->SubmissionPlan{
+    if(!loopback(endpoint)||!jarUri(spec.ArtifactUri)||spec.ArtifactUri!=approvedArtifact||!mainClass(spec.MainClass)||spec.MainClass!=approvedMainClass||!spec.MasterUri.StartsWith("spark://")||!loopback(spec.MasterUri.Substr(8,spec.MasterUri.Len()-8))||spec.MasterUri!=approvedMaster||
+        !safeText(spec.AppName,128,false)||!identifier(spec.ClientSparkVersion,64)||spec.DriverMemoryMiB<128||spec.DriverMemoryMiB>4096||spec.DriverCores<1||spec.DriverCores>16||spec.Args.Len()>32){return invalidPlan("invalid_submission_scope");}
+    const arguments=Json.Array();
+    for i in 0..spec.Args.Len(){const value=spec.Args.Get(i);if(!safeText(value,1024,true)){return invalidPlan("invalid_argument");}Json.Push(arguments,Json.FromString(value));}
+    const properties=Json.Object();
+    properties.Put("spark.master",Json.FromString(spec.MasterUri));
+    properties.Put("spark.app.name",Json.FromString(spec.AppName));
+    properties.Put("spark.submit.deployMode",Json.FromString("cluster"));
+    properties.Put("spark.driver.memory",Json.FromString(ToString(spec.DriverMemoryMiB)+"m"));
+    properties.Put("spark.driver.cores",Json.FromString(ToString(spec.DriverCores)));
+    // No arbitrary configuration, shell, environment variables or jars list.
+    const request=Json.Object();request.Put("action",Json.FromString("CreateSubmissionRequest"));request.Put("appResource",Json.FromString(spec.ArtifactUri));
+    request.Put("clientSparkVersion",Json.FromString(spec.ClientSparkVersion));request.Put("mainClass",Json.FromString(spec.MainClass));
+    request.Put("appArgs",arguments);request.Put("environmentVariables",Json.Object());request.Put("sparkProperties",properties);
+    const payload=Json.Stringify(request).AsBytes();if(payload.Len()>MaxRequest){return invalidPlan("request_limit");}
+    // Bind authorization receipt to the exact endpoint and request bytes;
+    // this is not remote idempotency, replay defense or a cryptographic secret.
+    const fingerprint=Crypto.Sha256("wang-spark-standalone-v1\n"+endpoint+"\n"+Crypto.Sha256Hex(Crypto.HexEncode(payload)));
+    return new SubmissionPlan{Ok:true,Error:"",Body:payload,Fingerprint:fingerprint};
+}
+pub fn DecodeCreateResponse(data:bytes)->CreateResult{
+    const doc=parse(data);if(!doc.Ok||text(doc.Value,"action",64)!="CreateSubmissionResponse"){return invalidCreate("invalid_response",0,false);}
+    const success=Json.Get(doc.Value,"success");const version=text(doc.Value,"serverSparkVersion",64);
+    const idField=Json.Get(doc.Value,"submissionId");
+    if(Json.Type(success)!="bool"||version==""){return invalidCreate("invalid_response",0,false);}
+    if(!Json.AsBool(success)){
+        if(Json.Type(idField)!="null"&&(Json.Type(idField)!="string"||Json.AsString(idField)!="")){return invalidCreate("invalid_response",0,false);}
+        return new CreateResult{Ok:false,Error:"submission_rejected",Status:200,UnknownOutcome:false,SubmissionId:"",ServerSparkVersion:version};
+    }
+    const id=text(doc.Value,"submissionId",128);if(!submissionId(id)){return invalidCreate("invalid_response",0,false);}
+    return new CreateResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,SubmissionId:id,ServerSparkVersion:version};
+}
+pub fn DecodeStatusResponse(data:bytes,expectedId:string)->StatusResult{
+    if(!submissionId(expectedId)){return invalidStatus("invalid_scope",0,false);}
+    const doc=parse(data);if(!doc.Ok||text(doc.Value,"action",64)!="SubmissionStatusResponse"){return invalidStatus("invalid_response",0,false);}
+    const success=Json.Get(doc.Value,"success");const version=text(doc.Value,"serverSparkVersion",64);const id=text(doc.Value,"submissionId",128);
+    if(Json.Type(success)!="bool"||version==""||id!=expectedId){return invalidStatus("invalid_response_scope",0,false);}
+    if(!Json.AsBool(success)){return new StatusResult{Ok:false,Error:"not_found_or_rejected",Status:200,UnknownOutcome:false,SubmissionId:id,DriverState:"",ServerSparkVersion:version};}
+    const driverState=text(doc.Value,"driverState",32);if(!state(driverState)){return invalidStatus("invalid_state",0,false);}
+    return new StatusResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,SubmissionId:id,DriverState:driverState,ServerSparkVersion:version};
+}
+fn jsonResponse(reply:http.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
+// Synthetic diagnostic loopback only. Caller must explicitly approve the
+// rebuilt exact plan fingerprint, endpoint/artifact/main/master. No retry,
+// external job launch by the library or actual server credentials.
+pub fn SubmitLocal(endpoint:string,spec:SubmissionSpec,approvedArtifact:string,approvedMainClass:string,approvedMaster:string,approvedFingerprint:string,admitted:bool,timeoutMs:int32)->CreateResult{
+    if(!admitted||timeoutMs<1||timeoutMs>60000){return invalidCreate("not_admitted",0,false);}
+    const plan=BuildSubmission(endpoint,spec,approvedArtifact,approvedMainClass,approvedMaster);
+    if(!plan.Ok||plan.Fingerprint!=approvedFingerprint){return invalidCreate("approval_mismatch",0,false);}
+    const headers:Map<string,string> = Map.New();headers.Set("content-type","application/json;charset=UTF-8");
+    const reply=http.FetchBytesBounded("POST","http://"+endpoint+"/v1/submissions/create",headers,plan.Body,endpoint,timeoutMs,MaxResponse+65536);
+    if(!reply.TransportOk){return invalidCreate("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    // Any unexpected post-dispatch response may have started a driver.
+    // Only exact protocol success or explicit rejection is a known result.
+    if(!jsonResponse(reply)){return invalidCreate("unconfirmed_submission",reply.Response.Status,true);}
+    const result=DecodeCreateResponse(reply.Response.Body);
+    if(!result.Ok&&result.Error!="submission_rejected"){return invalidCreate("unconfirmed_submission",reply.Response.Status,true);}
+    return result;
+}
+pub fn StatusLocal(endpoint:string,id:string,timeoutMs:int32)->StatusResult{
+    if(!loopback(endpoint)||!submissionId(id)||timeoutMs<1||timeoutMs>60000){return invalidStatus("invalid_local_scope",0,false);}
+    const reply=http.FetchBytesBounded("GET","http://"+endpoint+"/v1/submissions/status/"+id,Map.New(),Bytes.New(0),endpoint,timeoutMs,MaxResponse+65536);
+    if(!reply.TransportOk){return invalidStatus("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonResponse(reply)){return invalidStatus("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeStatusResponse(reply.Response.Body,id);if(!result.Ok&&result.Error!="not_found_or_rejected"){return invalidStatus(result.Error,reply.Response.Status,false);}return result;
+}
