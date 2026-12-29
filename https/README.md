@@ -96,7 +96,8 @@ removed. Prior Kiri receipt remains separate actual native execution.
 
 The fixture defaults to explicit `CWANG=0`, rejects even empty external TLS
 archive variables, acquires the reviewed source lock separately, and builds
-with empty PATH, clean HOME and only the isolated package cache. The actual
+with a PATH containing only approved Git (allowed for package custody), clean
+HOME and only the isolated package cache; no C/compiler/download tool on PATH. The actual
 Wang child receives only CWANG=0 and empty PATH. No fallback, retry or
 archive build is performed; a missing stock provider is a failed/unavailable
 acceptance gate, not a reason to switch mode. `CWANG=1` plus explicitly
@@ -108,5 +109,5 @@ A maintainer may explicitly select `WANG_GATE_PREPARE_PEER=1` for a separate
 synthetic peer preparation run (no Go dependency downloads). Go/openssl/Docker
 are independent test-driver tools, not Wang application build/runtime
 dependencies; no live cluster.
-Stock provider actual receipt remains separate until verified; all existing
-native TLS results here are historical external-provider results.
+Stock provider actual receipt remains separate until verified; historical
+external-provider results are not stock0 proof.
