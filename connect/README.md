@@ -198,3 +198,5 @@ VM4/4, strict10/359/47. Clean-environment stock Linux amd64 ELF SHA256
 native wire4/4 on Kiri ARM64 server (amd64 target execution, not physical
 x64 throughput), child only CWANG=0 and PATH empty. No external archive,
 external system compiler, actual Spark or general Arrow SDK.
+
+Current Utf8 exact v3 cold proof: Spark source44b31427416a5875706662d29be4f5747b71d477 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/359/47, actual no-network VM empty malformed IPC rejection and no partial strings. Four-row lock unchanged SHA256 f451196b240d1877cf913d4703d9f6c4940694a6e928ce23fb035e2d09e93ac1; installed API22/16 exact same direct entries deterministic EN/ZH Check, inventory SHA256 c3674e368117553ce646c13cbabde118dd59bb31338325685fe1d448f11d0fea. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.
