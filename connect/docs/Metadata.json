@@ -132,6 +132,28 @@
         "summary": "解析一个非空 DOUBLE IPC V5 列为原始位。",
         "details": "同样有界规范布局检查；精确IEEE754字节，不是浮点值列表；调用方转换可能规范化NaN。"
       }
+    },
+    {
+      "id": "wang-spark-connect::class:NullableInt32ColumnResult",
+      "en": {
+        "summary": "Row-aligned signed int32 values and authoritative validity bitmap.",
+        "details": "Validity is compact LSB-first, set means non-null. Null slots are zeroed rather than exposing masked payload. NullCount exact; failure contains no partial values/mask."
+      },
+      "zh-CN": {
+        "summary": "行对齐 int32 值与权威有效位图。",
+        "details": "Validity紧凑低位优先，1表示非空；空槽置零，不暴露被遮盖载荷。NullCount精确，失败无部分值和位图。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeNullableInt32ArrowColumn",
+      "en": {
+        "summary": "Explicit one nullable signed int32 Arrow IPC V5 column decoder.",
+        "details": "Same 256KiB/65536 rows/128 batches bounds, exact nullable schema, one LSB bitmap or omitted only for zero null count, exact bitmap size/count/padded offset/EOS. Other layouts refused; output null slots zeroed."
+      },
+      "zh-CN": {
+        "summary": "显式单个可空有符号 int32 Arrow IPC V5 列解析器。",
+        "details": "同样256KiB/65536行/128批上限；精确可空schema、低位位图或零空值时省略；验证位图长度和计数、对齐偏移及EOS。拒绝其它布局，输出空槽置零。"
+      }
     }
   ]
 }

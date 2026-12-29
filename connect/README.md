@@ -134,3 +134,35 @@ or runtime dependency. Use native only explicitly on a supported stock
 platform with WANG_GATE_LANE=native (or an exact prebuilt stock binary).
 
 Current wide exact v3 cold proof: Spark source90d13c8e8a22d4e70524190bc815073610308c95 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/351/45 and actual no-network VM malformed empty IPC refusal for both wide decoders, empty partial result. Four-row lock unchanged SHA256 9ebffb55672fe565aa2ae043e31f6b3516e4e59dd8605f50e9c211692fde6d12; installed API18/12 exact same entries as direct source, deterministic EN/ZH Check, inventory SHA256 8820b52ac5af4b4fa3cd0f80e29cfc8a7ec36288347e3f4e976f62acd60e322c; isolated cache1.6MiB. Native stock execution separate exact synthetic wire receipt, not cold native test or real Spark.
+
+### Exact nullable signed int32 column
+
+`DecodeNullableInt32ArrowColumn` explicitly admits one **nullable** field
+of signed int32 in the bounded V5 canonical layout. The existing nonnullable
+APIs retain strict rejection. `NullableInt32ColumnResult.Values` is row-aligned;
+`Validity` contains ceil(rows/8) compact LSB-first bits (1 = valid), `NullCount`
+is exact. A null slot's output value is always zero; a genuine zero is distinct
+by its validity bit. Null input payload bytes may be nonzero and are never
+returned as values. Multiple record batches are repacked into a single logical
+bitmap, including non-byte-aligned boundaries. Missing validity is allowed only
+with zero nulls; explicit all-valid and all-null bitmaps supported. Schema, null
+count, buffer size/offset, canonical last-byte unused bits, declared total rows
+and EOS checked before returning any values/mask; malformed/unsupported input
+returns neither partial values nor partial validity. Same 256KiB/65536-row/128
+record cap, no compression/dictionary/multi-column/general Arrow SDK. Based on
+[Arrow 19 columnar validity bitmap specification](https://arrow.apache.org/docs/19.0/format/Columnar.html#validity-bitmaps).
+
+    python3 -B integration/GenerateNullableGolden.py --check
+    CWANG=0 wang test tests/NullableScalar.test.wang --strict -j1
+    CWANG=0 wang test tests/NullableScalar.test.wang --strict --wbc -j1
+    CWANG=0 WANG_GATE_MODE=nullable_int32 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+
+Current exact compiler 1.0.10 SHA256
+`f53016a392856729590194a02263f88c58ca3fbe30e0b8d2163335134beb3e18`;
+nullable/affected prior int32 and wide pure tests 6/6 each VM/WBC, independent
+H2C wire VM3/3 nullable/wide/int32 and strict10/356/46. No real Spark JVM.
+Clean-environment stock Linux amd64 ELF SHA256
+`3f11c6dc7a746d86e810651a5431ac95fee7db377f029514b557c6dbd588c9bd`;
+actual native independent peer 3/3 nullable, prior wide and prior int32,
+child only CWANG=0/PATH empty on Kiri ARM64 server (amd64 target execution,
+not physical x64 throughput). No user archive or external compiler.

@@ -24,11 +24,12 @@ class Flat:
         self.put('I',0,root);self.align(8);return bytes(self.b)
 def message(header_type,body_len):
     f=Flat();m=f.table([4,6,8,16,0],24,8);f.put('h',m+4,4);f.put('B',m+6,header_type);f.put('q',m+16,body_len);return f,m
-def schema(kind="i32"):
+def schema(kind="i32",nullable=False):
     f,m=message(1,0)
     s=f.table([0,4,0,0],8,4);f.ref(m+8,s)
     fields=f.offsets(1);f.ref(s+4,fields)
-    field=f.table([4,0,8,12,0,16,0],20,4);f.ref(fields+4,field);f.put('B',field+8,3 if kind=='f64' else 2)
+    field=f.table([4,9 if nullable else 0,8,12,0,16,0],20,4);f.ref(fields+4,field);f.put('B',field+8,3 if kind=='f64' else 2)
+    if nullable:f.put('B',field+9,1)
     name=f.string('n');f.ref(field+4,name)
     if kind=='f64':
         floating=f.table([4],8,4);f.put('h',floating+4,2);f.ref(field+12,floating)
@@ -56,6 +57,23 @@ def wide(kind,values):
     for value in values:data+=frame(record(1,8),struct.pack('<q' if kind=='i64' else '<Q',value))
     if not values:data+=frame(record(0,8))
     return data+b'\xff'*4+bytes(4)
+
+def nullable_record(values,validity,*,omit=False,null_count=None,mask_override=None,offset_delta=0,bitmap_length_delta=0):
+    rows=len(values);assert len(validity)==rows and rows<=32
+    mask=bytearray((rows+7)//8)
+    for i,valid in enumerate(validity):
+        if valid:mask[i//8]|=1<<(i%8)
+    if mask_override is not None:mask=bytearray(mask_override)
+    if omit:mask=bytearray()
+    nulls=validity.count(False) if null_count is None else null_count
+    padded_mask=bytes(mask)+bytes((-len(mask))%8)
+    raw=b''.join(struct.pack('<i',v) for v in values);body=padded_mask+raw+bytes((-len(raw))%8)
+    f,m=message(3,len(body));r=f.table([8,16,20,0,0],24,8);f.ref(m+8,r);f.put('q',r+8,rows)
+    nodes=f.structs([(rows,nulls)]);f.ref(r+16,nodes)
+    buffers=f.structs([(0,len(mask)+bitmap_length_delta),(len(padded_mask)+offset_delta,rows*4)]);f.ref(r+20,buffers)
+    return frame(f.finish(m),body)
+def nullable(records):
+    return frame(schema(nullable=True))+b''.join(records)+b'\xff'*4+bytes(4)
 
 if __name__=='__main__':
     for v in (7,9):print(v,len(arrow(v)),arrow(v).hex())

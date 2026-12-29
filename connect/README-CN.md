@@ -45,3 +45,13 @@ V5标量限制，不支持其它布局、部分结果或通用Arrow SDK。
 无外部原生档案或系统编译器；历史Mac原生验证不等于当前stock0。具体复现与哈希见英文。
 
 Current wide exact v3 cold proof: Spark source90d13c8e8a22d4e70524190bc815073610308c95 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/351/45 and actual no-network VM malformed empty IPC refusal for both wide decoders, empty partial result. Four-row lock unchanged SHA256 9ebffb55672fe565aa2ae043e31f6b3516e4e59dd8605f50e9c211692fde6d12; installed API18/12 exact same entries as direct source, deterministic EN/ZH Check, inventory SHA256 8820b52ac5af4b4fa3cd0f80e29cfc8a7ec36288347e3f4e976f62acd60e322c; isolated cache1.6MiB. Native stock execution separate exact synthetic wire receipt, not cold native test or real Spark.
+
+### 精确可空 int32 列
+
+DecodeNullableInt32ArrowColumn 显式接收一个可空有符号 int32 V5 列，原非空API仍严格拒绝。
+Values逐行对齐，Validity为低位优先紧凑位图（1表示非空）、NullCount精确；空槽输出零，
+真实零通过位图区分，不暴露被遮盖的输入字节。多记录跨字节边界重组；零空值时位图可省略，
+支持全空/全非空。验证计数、长度、对齐、未使用位、声明行数及EOS，失败无部分值/位图。
+仍限256KiB/65536行/128批，不支持通用Arrow布局、字典、压缩或多列。
+显式CWANG=0受影响纯测试VM/WBC各6/6，独立H2C线协议VM3/3；无真实Spark。
+空PATH构建的stock Linux amd64目标产物实际独立线协议3/3（Kiri ARM64主机，非物理x64性能），子进程仅CWANG=0与空PATH；无用户档案或外部编译器。

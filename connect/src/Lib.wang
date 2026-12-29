@@ -171,11 +171,12 @@ fn flatName(data:bytes,pos:int32,expected:string)->bool{
     const n=u32(data,pos);if(pos<0||n<1||n>64||n>data.Len()-pos-5){return false;}
     const value=data.Slice(pos+4,pos+4+(n as int32));return data[pos+4+(n as int32)]==0&&utf8.valid(value)&&value.AsString()==expected;
 }
-fn scalarSchema(data:bytes,tablePos:int32,name:string,kind:int32,widthBytes:int32)->bool{
+fn scalarSchema(data:bytes,tablePos:int32,name:string,kind:int32,widthBytes:int32,nullable:bool)->bool{
     const schema=flatTable(data,tablePos,[2,4,4,4]);if(!schema.Ok||tableShort(data,schema,0,0)!=0||scalarWidth(schema,data,2)>=0||scalarWidth(schema,data,3)>=0){return false;}
     const fields=tableRef(data,schema,1);if(!flatVector(data,fields,1,4,4)){return false;}
     const fieldPos=flatReference(data,fields+4,fields+8);const field=flatTable(data,fieldPos,[4,1,1,4,4,4,4]);
-    if(!field.Ok||tableByte(data,field,1,0)!=0||tableByte(data,field,2,0)!=kind||scalarWidth(field,data,4)>=0||scalarWidth(field,data,6)>=0){return false;}
+    var nullableFlag:int32=0;if(nullable){nullableFlag=1;}
+    if(!field.Ok||tableByte(data,field,1,0)!=nullableFlag||tableByte(data,field,2,0)!=kind||scalarWidth(field,data,4)>=0||scalarWidth(field,data,6)>=0){return false;}
     if(!flatName(data,tableRef(data,field,0),name)){return false;}
     const children=scalarWidth(field,data,5);if(children>=0&&!flatVector(data,tableRef(data,field,5),0,4,4)){return false;}
     if(kind==3){const floating=flatTable(data,tableRef(data,field,3),[2]);return widthBytes==8&&floating.Ok&&tableShort(data,floating,0,-1)==2;}
@@ -193,13 +194,38 @@ fn scalarRecordRows(data:bytes,tablePos:int32,bodyBytes:int64,limit:int64,widthB
     if(bodyBytes!=((rows*(widthBytes as int64)+7)/8)*8){return -1;}return rows;
 }
 
-class ScalarWindow { Offset:int32; Rows:int32; }
+class ScalarWindow { Offset:int32; Rows:int32; BitmapOffset:int32; BitmapBytes:int32; NullCount:int32; }
+// A separate nullable record layout admits exactly one LSB validity bitmap,
+// or absent bitmap only at zero null count. Offsets are validated before reads.
+fn bitWeight(index:int32)->int32{if(index==0){return 1;}if(index==1){return 2;}if(index==2){return 4;}if(index==3){return 8;}if(index==4){return 16;}if(index==5){return 32;}if(index==6){return 64;}return 128;}
+fn badRecordWindow()->ScalarWindow{return new ScalarWindow{Offset:0,Rows:-1,BitmapOffset:0,BitmapBytes:0,NullCount:0};}
+fn nullableRecordWindow(metadata:bytes,recordPos:int32,body:bytes,bodyPos:int32,bodyBytes:int64,limit:int64)->ScalarWindow{
+    const record=flatTable(metadata,recordPos,[8,4,4,4,4]);if(!record.Ok||scalarWidth(record,metadata,3)>=0||scalarWidth(record,metadata,4)>=0){return badRecordWindow();}
+    const rows=tableLong(metadata,record,0,0);if(rows<0||rows>limit||rows>65536){return badRecordWindow();}
+    const nodes=tableRef(metadata,record,1);const buffers=tableRef(metadata,record,2);
+    if(!flatVector(metadata,nodes,1,16,8)||!flatVector(metadata,buffers,2,16,8)||u63(metadata,nodes+4)!=rows){return badRecordWindow();}
+    const nulls=u63(metadata,nodes+12);const bitmapBytes=u63(metadata,buffers+12);const valueOffset=u63(metadata,buffers+20);
+    if(nulls<0||nulls>rows||u63(metadata,buffers+4)!=0||u63(metadata,buffers+28)!=rows*4){return badRecordWindow();}
+    if(bitmapBytes==0){if(nulls!=0){return badRecordWindow();}}
+    else if(bitmapBytes!=(rows+7)/8){return badRecordWindow();}
+    const expectedValueOffset=((bitmapBytes+7)/8)*8;
+    if(valueOffset!=expectedValueOffset||bodyBytes!=expectedValueOffset+((rows*4+7)/8)*8){return badRecordWindow();}
+    if(bodyPos<0||bodyBytes>body.Len()-bodyPos){return badRecordWindow();}
+    var actualNulls:int64=0;
+    if(bitmapBytes>0){
+        for i in 0..(rows as int32){if((body[bodyPos+i/8]/bitWeight(i%8))%2==0){actualNulls+=1;}}
+        // Conservative canonical mask: unused bits in the last bitmap byte are zero.
+        const remainder=rows%8;if(remainder!=0&&body[bodyPos+(bitmapBytes as int32)-1]>=bitWeight(remainder as int32)){return badRecordWindow();}
+        if(actualNulls!=nulls){return badRecordWindow();}
+    }
+    return new ScalarWindow{Offset:bodyPos+(valueOffset as int32),Rows:rows as int32,BitmapOffset:bodyPos,BitmapBytes:bitmapBytes as int32,NullCount:nulls as int32};
+}
 class ScalarWindows { Ok:bool; Error:string; Rows:int64; Windows:List<ScalarWindow>; }
 fn badWindows(code:string)->ScalarWindows{return new ScalarWindows{Ok:false,Error:code,Rows:0,Windows:List.New()};}
 // Shared exact metadata/body validation before any typed values are returned.
 // Record windows contain offsets only, never a second whole IPC payload.
-fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,widthBytes:int32)->ScalarWindows{
-    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144||!((kind==2&&(widthBytes==4||widthBytes==8))||(kind==3&&widthBytes==8))){return badWindows("invalid_scalar_scope");}
+fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,widthBytes:int32,nullable:bool)->ScalarWindows{
+    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144||!((kind==2&&(widthBytes==4||widthBytes==8))||(kind==3&&widthBytes==8))||(nullable&&(kind!=2||widthBytes!=4))){return badWindows("invalid_scalar_scope");}
     const data=batch.Data;var pos:int32=0;var schema=false;var records:int32=0;var total:int64=0;const windows:List<ScalarWindow> = List.New();
     while(pos<data.Len()){
         if(pos>data.Len()-8||u32(data,pos)!=4294967295){return badWindows("invalid_ipc_continuation");}
@@ -212,11 +238,11 @@ fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,w
         if(!message.Ok||tableShort(metadata,message,0,-1)!=4||scalarWidth(message,metadata,4)>=0){return badWindows("unsupported_ipc_message");}
         const headerKind=tableByte(metadata,message,1,0);const header=tableRef(metadata,message,2);const bodyBytes=tableLong(metadata,message,3,0);
         if(header<0||bodyBytes<0||bodyBytes>data.Len()-pos||bodyBytes%8!=0){return badWindows("invalid_ipc_body");}
-        if(headerKind==1&&!schema&&records==0&&bodyBytes==0){if(!scalarSchema(metadata,header,expectedName,kind,widthBytes)){return badWindows("unsupported_scalar_schema");}schema=true;}
+        if(headerKind==1&&!schema&&records==0&&bodyBytes==0){if(!scalarSchema(metadata,header,expectedName,kind,widthBytes,nullable)){return badWindows("unsupported_scalar_schema");}schema=true;}
         else if(headerKind==3&&schema){
-            if(records>=128){return badWindows("record_limit");}const rows=scalarRecordRows(metadata,header,bodyBytes,(maxRows as int64)-total,widthBytes);
-            if(rows<0||rows>batch.RowCount-total){return badWindows("invalid_scalar_record");}
-            windows.Push(new ScalarWindow{Offset:pos,Rows:rows as int32});total+=rows;records+=1;
+            if(records>=128){return badWindows("record_limit");}
+            if(nullable){const window=nullableRecordWindow(metadata,header,data,pos,bodyBytes,(maxRows as int64)-total);if(window.Rows<0||(window.Rows as int64)>batch.RowCount-total){return badWindows("invalid_nullable_record");}total+=window.Rows as int64;windows.Push(window);}
+            else{const rows=scalarRecordRows(metadata,header,bodyBytes,(maxRows as int64)-total,widthBytes);if(rows<0||rows>batch.RowCount-total){return badWindows("invalid_scalar_record");}windows.Push(new ScalarWindow{Offset:pos,Rows:rows as int32,BitmapOffset:0,BitmapBytes:0,NullCount:0});total+=rows;}records+=1;
         }else{return badWindows("unsupported_stream_order");}
         pos+=bodyBytes as int32;
     }
@@ -224,7 +250,7 @@ fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,w
 }
 // Exact one nonnullable signed int32 schema, V5 plain scalar subset.
 pub fn DecodeInt32ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Int32ColumnResult{
-    const parsed=scalarWindows(batch,expectedName,maxRows,2,4);if(!parsed.Ok){return scalarFailure(parsed.Error);}
+    const parsed=scalarWindows(batch,expectedName,maxRows,2,4,false);if(!parsed.Ok){return scalarFailure(parsed.Error);}
     const values:List<int32> = List.New();
     for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);for i in 0..window.Rows{
         const value=u32(batch.Data,window.Offset+i*4);if(value<0){return scalarFailure("invalid_int32_body");}
@@ -236,7 +262,7 @@ pub class Int64ColumnResult { readonly Ok:bool; readonly Error:string; readonly 
 pub class Float64ColumnResult { readonly Ok:bool; readonly Error:string; readonly Name:string; readonly Rows:int64; readonly Bits:bytes; }
 // Signed full-width values, never through JSON or float conversion.
 pub fn DecodeInt64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Int64ColumnResult{
-    const parsed=scalarWindows(batch,expectedName,maxRows,2,8);if(!parsed.Ok){return new Int64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Values:List.New()};}
+    const parsed=scalarWindows(batch,expectedName,maxRows,2,8,false);if(!parsed.Ok){return new Int64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Values:List.New()};}
     const values:List<int64> = List.New();
     for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);for i in 0..window.Rows{
         const bits=binary.read_uint64_le(batch.Data,window.Offset+i*8);var value:int64=0;
@@ -249,10 +275,26 @@ pub fn DecodeInt64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32
 // Convert explicitly using Math.Float64FromBits on a supported caller lane;
 // do not route through the float value list that may canonicalize NaN.
 pub fn DecodeFloat64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Float64ColumnResult{
-    const parsed=scalarWindows(batch,expectedName,maxRows,3,8);if(!parsed.Ok){return new Float64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Bits:Bytes.New(0)};}
+    const parsed=scalarWindows(batch,expectedName,maxRows,3,8,false);if(!parsed.Ok){return new Float64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Bits:Bytes.New(0)};}
     const bits=Bytes.New((parsed.Rows as int32)*8);var offset:int32=0;
     for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);const count=window.Rows*8;
         if(count>0&&!binary.copy(bits,offset,batch.Data,window.Offset,count)){return new Float64ColumnResult{Ok:false,Error:"invalid_float64_body",Name:"",Rows:0,Bits:Bytes.New(0)};}offset+=count;
     }
     return new Float64ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Bits:bits};
+}
+
+// A row-aligned signed value array plus a compact authoritative validity mask.
+// Null slots are deliberately zeroed; masked payload bytes are never returned.
+pub class NullableInt32ColumnResult { readonly Ok:bool; readonly Error:string; readonly Name:string; readonly Rows:int64; readonly NullCount:int64; readonly Values:List<int32>; readonly Validity:bytes; }
+fn nullableInt32Failure(code:string)->NullableInt32ColumnResult{return new NullableInt32ColumnResult{Ok:false,Error:code,Name:"",Rows:0,NullCount:0,Values:List.New(),Validity:Bytes.New(0)};}
+pub fn DecodeNullableInt32ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->NullableInt32ColumnResult{
+    const parsed=scalarWindows(batch,expectedName,maxRows,2,4,true);if(!parsed.Ok){return nullableInt32Failure(parsed.Error);}
+    const values:List<int32> = List.New();const validity=Bytes.New(((parsed.Rows as int32)+7)/8);var row:int32=0;var nulls:int64=0;
+    for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);nulls+=window.NullCount as int64;for i in 0..window.Rows{
+        if(window.BitmapBytes==0||(batch.Data[window.BitmapOffset+i/8]/bitWeight(i%8))%2!=0){
+            const value=u32(batch.Data,window.Offset+i*4);if(value<0){return nullableInt32Failure("invalid_int32_body");}
+            var signed=value;if(value>=2147483648){signed=value-4294967296;}values.Push(signed as int32);validity[row/8]=validity[row/8]+bitWeight(row%8);
+        }else{values.Push(0);}row+=1;
+    }}
+    return new NullableInt32ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,NullCount:nulls,Values:values,Validity:validity};
 }

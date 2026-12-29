@@ -1,5 +1,5 @@
 """Independent proto3 wire encoder for exact Apache Spark Connect v4.0.0 fixture."""
-from ArrowFixture import arrow,wide
+from ArrowFixture import arrow,wide,nullable,nullable_record
 SESSION='00112233-4455-6677-8899-aabbccddeeff'
 OPERATION='11112233-4455-6677-8899-aabbccddeeff'
 SERVER='22222233-4455-6677-8899-aabbccddeeff'
@@ -27,14 +27,16 @@ def batch(value,offset,rows=1):
 def query_for(mode):
     if mode=='wide_int64':return 'SELECT CAST(9007199254740993 AS BIGINT) AS n UNION ALL SELECT CAST(-9223372036854775808 AS BIGINT) AS n'
     if mode=='wide_float64':return 'SELECT CAST(-0.0 AS DOUBLE) AS n UNION ALL SELECT CAST(1.5 AS DOUBLE) AS n'
+    if mode=='nullable_int32':return 'SELECT CAST(NULL AS INT) AS n UNION ALL SELECT CAST(0 AS INT) AS n'
     return QUERY
 def arrow_for(mode,index):
     if mode=='wide_int64':return wide('i64',[9007199254740993 if index==0 else -9223372036854775808])
     if mode=='wide_float64':return wide('f64',[0x8000000000000000 if index==0 else 0x3ff8000000000000])
+    if mode=='nullable_int32':return nullable([nullable_record([1234567 if index==0 else 0],[index!=0],omit=index!=0)])
     return arrow(7 if index==0 else 9)
 def messages(mode):
-    if mode in ('wide_int64','wide_float64'):
-        schema=blob(21,blob(1,blob(1,'n')+blob(2,blob(7 if mode=='wide_int64' else 9,b''))))
+    if mode in ('wide_int64','wide_float64','nullable_int32'):
+        schema=blob(21,blob(1,blob(1,'n')+blob(2,blob(7 if mode=='wide_int64' else 9 if mode=='wide_float64' else 6,b''))+(val(3,1) if mode=='nullable_int32' else b'')))
         return [response(1,blob(2,val(1,1)+blob(2,arrow_for(mode,0))+val(3,0))+blob(7,schema)),response(2,blob(2,val(1,1)+blob(2,arrow_for(mode,1))+val(3,1))),response(3,blob(4,b''))]
     first=response(1,batch(7,0)+blob(7,SCHEMA));second=response(2,batch(9,1));metrics=response(3,blob(4,b''));complete=response(4,blob(14,b''))
     if mode=='ok':return [first,second,metrics]
