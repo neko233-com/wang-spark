@@ -37,3 +37,11 @@ receipts README. Regenerate bilingual API with tools/GenerateApi.py
 
 - Optional separate [Spark Connect SQL relation client](connect/README.md), official v4.0.0 exact protocol, bounded one local h2c finite ExecutePlan, raw Arrow IPC bytes (optional narrow int32 decoder; not general Arrow/engine). Independent synthetic17/17 VM/native and pure2/2 per lane. No TLS, live Spark, automatic reattach or replay. SQL may have side effects; test only synthetic.
 - 可选独立 [Spark Connect SQL 模块](connect/README-CN.md)，v4.0.0 精确协议、有限回环h2c调用、原始Arrow字节，另有窄范围int32列解析，非数据引擎。独立合成双通道各17/17，非真实集群。
+
+<!-- wang-cwang-policy:v1 -->
+## Native dependency policy
+
+- Default validation is explicit `CWANG=0`. Prefer `CWANG=0 wang check .` and only the affected VM/WBC or supported stock native tests. Keep normal Wang packages free of unnecessary system toolchain/library dependencies.
+- Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
+- `CWANG=1` is restricted to an explicitly selected, separately documented external C/native-adapter build (such as a reviewed TLS archive or FFI); it is not the normal/default validation gate. Preserve exact dependency pins and do not broaden runtime/platform claims.
+<!-- /wang-cwang-policy:v1 -->

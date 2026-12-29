@@ -13,3 +13,11 @@ description: Use Wang's bounded local Spark Connect v4.0.0 finite SQL relation c
 Fresh exact v3 cold consumer Spark Connect source3d2800cd720564795f3d6aee2646906988e7cdc4, grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200, protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2, bytes44e15f7b388dbb69010033fe22d0ef0464b548de (exact explicit named historical dependency, no latest override). Strict9/282/35, actual Mac VM no-network plan and nonloopback refusal. Unchanged lock SHA256 2d20006c9a910290eca35852da8c94aa2cc1471e9517786f901f651274d72852; installed child API9/6 exact direct entries deterministic EN/ZH Check, inventory f98ca08721f4f57e9e596d4f7006f0a71082efe156a023e7aea93531d605eec2. Cache1.3MiB; source actual synthetic17/17 each separate, no live Spark.
 
 - Optional DecodeInt32ArrowColumn: exactly one named nonnullable signed int32 plain IPC V5 column, <=256KiB/65536 rows/128 records, strict offset/table/width/body/row/EOS; rejects nulls/compression/dictionary/other layouts. Pure VM/native/WBC2/2 each and actual H2C positive1/1 each decode7,9. GenerateScalarGolden.py --check, targeted Scalar.test.wang and WANG_GATE_MODE=ok peer. Not general Arrow SDK or live Spark proof.
+
+<!-- wang-cwang-policy:v1 -->
+## Native dependency policy
+
+- Default validation is explicit `CWANG=0`. Prefer `CWANG=0 wang check .` and only the affected VM/WBC or supported stock native tests. Keep normal Wang packages free of unnecessary system toolchain/library dependencies.
+- Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
+- `CWANG=1` is restricted to an explicitly selected, separately documented external C/native-adapter build (such as a reviewed TLS archive or FFI); it is not the normal/default validation gate. Preserve exact dependency pins and do not broaden runtime/platform claims.
+<!-- /wang-cwang-policy:v1 -->
