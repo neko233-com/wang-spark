@@ -1,0 +1,42 @@
+import spark;
+import http;
+import https;
+fn appFailure(code:string,status:int64,uncertain:bool)->spark.ApplicationsResult{return new spark.ApplicationsResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Apps:List.New()};}
+fn jobFailure(code:string,status:int64,uncertain:bool)->spark.JobsResult{return new spark.JobsResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Jobs:List.New()};}
+fn stageFailure(code:string,status:int64,uncertain:bool)->spark.StagesResult{return new spark.StagesResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Stages:List.New()};}
+fn versionFailure(code:string,status:int64,uncertain:bool)->spark.VersionResult{return new spark.VersionResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Version:""};}
+fn valid(target:string,ca:bytes,timeoutMs:int32)->bool{return target!=""&&ca.Len()>=1&&ca.Len()<=16384&&timeoutMs>=1&&timeoutMs<=60000;}
+fn fetch(host:string,endpoint:string,name:string,ca:bytes,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{return https.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,589824);}
+fn jsonReply(reply:http.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
+fn apps(host:string,endpoint:string,name:string,ca:bytes,target:string,maxEntries:int32,expected:string,timeoutMs:int32)->spark.ApplicationsResult{
+    if(!valid(target,ca,timeoutMs)){return appFailure("invalid_https_scope",0,false);}
+    const reply=fetch(host,endpoint,name,ca,target,timeoutMs);if(!reply.TransportOk){return appFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return appFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=spark.DecodeApplications(reply.Response.Body,maxEntries,expected);if(!result.Ok){return appFailure(result.Error,reply.Response.Status,false);}return result;
+}
+fn jobs(host:string,endpoint:string,name:string,ca:bytes,target:string,maxEntries:int32,expected:int64,timeoutMs:int32)->spark.JobsResult{
+    if(!valid(target,ca,timeoutMs)){return jobFailure("invalid_https_scope",0,false);}
+    const reply=fetch(host,endpoint,name,ca,target,timeoutMs);if(!reply.TransportOk){return jobFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return jobFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=spark.DecodeJobs(reply.Response.Body,maxEntries,expected);if(!result.Ok){return jobFailure(result.Error,reply.Response.Status,false);}return result;
+}
+fn stages(host:string,endpoint:string,name:string,ca:bytes,target:string,maxEntries:int32,stage:int64,attempt:int64,timeoutMs:int32)->spark.StagesResult{
+    if(!valid(target,ca,timeoutMs)){return stageFailure("invalid_https_scope",0,false);}
+    const reply=fetch(host,endpoint,name,ca,target,timeoutMs);if(!reply.TransportOk){return stageFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return stageFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=spark.DecodeStages(reply.Response.Body,maxEntries,stage,attempt);if(!result.Ok){return stageFailure(result.Error,reply.Response.Status,false);}return result;
+}
+pub fn ListApplicationsVerified(host:string,endpoint:string,name:string,ca:bytes,status:string,maxEntries:int32,timeoutMs:int32)->spark.ApplicationsResult{return apps(host,endpoint,name,ca,spark.PrepareMonitoringTarget("applications","","",status,-1,-1,-1,maxEntries),maxEntries,"",timeoutMs);}
+pub fn GetApplicationVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,timeoutMs:int32)->spark.ApplicationsResult{return apps(host,endpoint,name,ca,spark.PrepareMonitoringTarget("application",app,"","",-1,-1,-1,1),1,app,timeoutMs);}
+pub fn ListJobsVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->spark.JobsResult{return jobs(host,endpoint,name,ca,spark.PrepareMonitoringTarget("jobs",app,attempt,status,-1,-1,-1,maxEntries),maxEntries,-1,timeoutMs);}
+pub fn GetJobVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,attempt:string,jobId:int64,timeoutMs:int32)->spark.JobsResult{return jobs(host,endpoint,name,ca,spark.PrepareMonitoringTarget("job",app,attempt,"",jobId,-1,-1,1),1,jobId,timeoutMs);}
+pub fn ListStagesVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->spark.StagesResult{return stages(host,endpoint,name,ca,spark.PrepareMonitoringTarget("stages",app,attempt,status,-1,-1,-1,maxEntries),maxEntries,-1,-1,timeoutMs);}
+pub fn ListStageAttemptsVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,attempt:string,stageId:int64,maxEntries:int32,timeoutMs:int32)->spark.StagesResult{return stages(host,endpoint,name,ca,spark.PrepareMonitoringTarget("stage-attempts",app,attempt,"",-1,stageId,-1,maxEntries),maxEntries,stageId,-1,timeoutMs);}
+pub fn GetStageAttemptVerified(host:string,endpoint:string,name:string,ca:bytes,app:string,attempt:string,stageId:int64,stageAttemptId:int64,timeoutMs:int32)->spark.StagesResult{return stages(host,endpoint,name,ca,spark.PrepareMonitoringTarget("stage-attempt",app,attempt,"",-1,stageId,stageAttemptId,1),1,stageId,stageAttemptId,timeoutMs);}
+pub fn GetVersionVerified(host:string,endpoint:string,name:string,ca:bytes,timeoutMs:int32)->spark.VersionResult{
+    const target=spark.PrepareMonitoringTarget("version","","","",-1,-1,-1,1);
+    if(!valid(target,ca,timeoutMs)){return versionFailure("invalid_https_scope",0,false);}
+    const reply=fetch(host,endpoint,name,ca,target,timeoutMs);if(!reply.TransportOk){return versionFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return versionFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=spark.DecodeVersion(reply.Response.Body);if(!result.Ok){return versionFailure(result.Error,reply.Response.Status,false);}return result;
+}

@@ -1,0 +1,93 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-spark-https::function:GetVersionVerified",
+      "en": {
+        "summary": "Fetch Spark version over verified TLS.",
+        "details": "Explicit independently trusted HTTPS host/numeric endpoint/name/DER CA; no redirects or credential lookup."
+      },
+      "zh-CN": {
+        "summary": "通过已验证TLS获取Spark版本。",
+        "details": "显式独立可信HTTPS主机数字端点名称DER CA；无跳转或凭据查找。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:ListApplicationsVerified",
+      "en": {
+        "summary": "Fetch bounded verified applications list.",
+        "details": "Applications filter and explicit cap, root typed attempt metadata; no remote credential or environment data."
+      },
+      "zh-CN": {
+        "summary": "获取有界已验证应用列表。",
+        "details": "应用筛选及显式上限，根类型化尝试元数据；无远程凭据或环境数据。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:GetApplicationVerified",
+      "en": {
+        "summary": "Fetch exact application over verified transport.",
+        "details": "Validated ID and matching returned identity; no arbitrary path."
+      },
+      "zh-CN": {
+        "summary": "通过已验证传输获取精确应用。",
+        "details": "已校验ID及匹配返回身份；无任意路径。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:ListJobsVerified",
+      "en": {
+        "summary": "Fetch scoped bounded validated jobs.",
+        "details": "Exact app/attempt and allowlisted status; single verified GET, no job execution."
+      },
+      "zh-CN": {
+        "summary": "获取范围有界已校验任务。",
+        "details": "精确应用尝试及白名单状态；一次已验证GET，不执行任务。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:GetJobVerified",
+      "en": {
+        "summary": "Fetch one exact verified job detail.",
+        "details": "Nonnegative signed32 job ID and returned ID match; no control action."
+      },
+      "zh-CN": {
+        "summary": "获取一个精确已验证任务详情。",
+        "details": "非负有符号32位任务ID及返回ID匹配；无控制操作。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:ListStagesVerified",
+      "en": {
+        "summary": "Fetch verified bounded stage summaries.",
+        "details": "Details/summaries false, exact scope and typed counters; no task/quantile payload."
+      },
+      "zh-CN": {
+        "summary": "获取已验证有界阶段摘要。",
+        "details": "详情摘要false、精确范围及类型化计数；无任务或分位载荷。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:ListStageAttemptsVerified",
+      "en": {
+        "summary": "Fetch verified attempts for exact stage.",
+        "details": "Returned stage IDs must match requested stage, unique attempt identities."
+      },
+      "zh-CN": {
+        "summary": "获取精确阶段的已验证尝试。",
+        "details": "返回阶段ID须匹配请求，尝试身份唯一。"
+      }
+    },
+    {
+      "id": "wang-spark-https::function:GetStageAttemptVerified",
+      "en": {
+        "summary": "Fetch exact verified stage attempt.",
+        "details": "Exact requested stage ID+attempt ID, no arbitrary query, no control or job submission."
+      },
+      "zh-CN": {
+        "summary": "获取精确已验证阶段尝试。",
+        "details": "精确请求阶段ID及尝试ID，无任意查询、控制或任务提交。"
+      }
+    }
+  ]
+}

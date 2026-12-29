@@ -139,61 +139,75 @@ pub fn DecodeStages(data:bytes,maxEntries:int32,expectedStage:int64,expectedAtte
     }
     return new StagesResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Stages:items};
 }
-fn Fetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,BodyLimit+65536);}
-fn JsonReply(reply:http.BoundedBinaryFetchResult)->bool{
-    return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";
+// Pure exact target builder. Every unused selector must be the explicit
+// empty/-1 sentinel, so no caller can inject a raw path or arbitrary query.
+pub fn PrepareMonitoringTarget(operation:string,app:string,attempt:string,status:string,jobId:int64,stageId:int64,stageAttemptId:int64,maxEntries:int32)->string{
+    if(!Limit(maxEntries)){return "";}
+    if(operation=="version"){if(app!=""||attempt!=""||status!=""||jobId!= -1||stageId!= -1||stageAttemptId!= -1||maxEntries!=1){return "";}return "/api/v1/version";}
+    if(operation=="applications"){
+        if(app!=""||attempt!=""||jobId!= -1||stageId!= -1||stageAttemptId!= -1||!(status==""||status=="running"||status=="completed")){return "";}
+        var target="/api/v1/applications?limit="+ToString(maxEntries);if(status!=""){target+="&status="+status;}return target;
+    }
+    const base=Scoped(app,attempt);if(base==""){return "";}
+    if(operation=="application"){
+        if(attempt!=""||status!=""||jobId!= -1||stageId!= -1||stageAttemptId!= -1||maxEntries!=1){return "";}return base;
+    }
+    if(operation=="jobs"){
+        if(jobId!= -1||stageId!= -1||stageAttemptId!= -1||!(status==""||status=="running"||status=="succeeded"||status=="failed"||status=="unknown")){return "";}
+        var target=base+"/jobs";if(status!=""){target+="?status="+status;}return target;
+    }
+    if(operation=="job"){
+        if(status!=""||!NumberId(jobId)||stageId!= -1||stageAttemptId!= -1||maxEntries!=1){return "";}return base+"/jobs/"+ToString(jobId);
+    }
+    if(operation=="stages"){
+        if(jobId!= -1||stageId!= -1||stageAttemptId!= -1||!(status==""||status=="active"||status=="complete"||status=="pending"||status=="failed")){return "";}
+        var target=base+"/stages?details=false&withSummaries=false";if(status!=""){target+="&status="+status;}return target;
+    }
+    if(operation=="stage-attempts"){
+        if(status!=""||jobId!= -1||!NumberId(stageId)||stageAttemptId!= -1){return "";}return base+"/stages/"+ToString(stageId)+"?details=false&withSummaries=false";
+    }
+    if(operation=="stage-attempt"){
+        if(status!=""||jobId!= -1||!NumberId(stageId)||!NumberId(stageAttemptId)||maxEntries!=1){return "";}return base+"/stages/"+ToString(stageId)+"/"+ToString(stageAttemptId)+"?details=false&withSummaries=false";
+    }
+    return "";
 }
-fn FetchApps(endpoint:string,target:string,maxEntries:int32,expected:string,timeoutMs:int32)->ApplicationsResult{
-    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return AppFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
-    if(!JsonReply(reply)){return AppFailure("status_or_media_type",reply.Response.Status,false);}
+pub fn DecodeVersion(data:bytes)->VersionResult{
+    const doc=Parse(data);if(!doc.Ok||Json.Type(doc.Value)!="object"){return VersionFailure("invalid_document",0,false);}
+    const v=Text(doc.Value,"spark",128);if(v==""){return VersionFailure("invalid_version",0,false);}
+    return new VersionResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Version:v};
+}
+// Private transport helpers are not part of the PascalCase public surface.
+fn fetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,BodyLimit+65536);}
+fn jsonReply(reply:http.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
+fn fetchApps(endpoint:string,target:string,maxEntries:int32,expected:string,timeoutMs:int32)->ApplicationsResult{
+    if(!Local(endpoint,timeoutMs)||target==""){return AppFailure("invalid_local_scope",0,false);}
+    const reply=fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return AppFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return AppFailure("status_or_media_type",reply.Response.Status,false);}
     const result=DecodeApplications(reply.Response.Body,maxEntries,expected);if(!result.Ok){return AppFailure(result.Error,reply.Response.Status,false);}return result;
 }
-fn FetchJobs(endpoint:string,target:string,maxEntries:int32,expected:int64,timeoutMs:int32)->JobsResult{
-    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return JobFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
-    if(!JsonReply(reply)){return JobFailure("status_or_media_type",reply.Response.Status,false);}
+fn fetchJobs(endpoint:string,target:string,maxEntries:int32,expected:int64,timeoutMs:int32)->JobsResult{
+    if(!Local(endpoint,timeoutMs)||target==""){return JobFailure("invalid_local_scope",0,false);}
+    const reply=fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return JobFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return JobFailure("status_or_media_type",reply.Response.Status,false);}
     const result=DecodeJobs(reply.Response.Body,maxEntries,expected);if(!result.Ok){return JobFailure(result.Error,reply.Response.Status,false);}return result;
 }
-fn FetchStages(endpoint:string,target:string,maxEntries:int32,stage:int64,attempt:int64,timeoutMs:int32)->StagesResult{
-    const reply=Fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return StageFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
-    if(!JsonReply(reply)){return StageFailure("status_or_media_type",reply.Response.Status,false);}
+fn fetchStages(endpoint:string,target:string,maxEntries:int32,stage:int64,attempt:int64,timeoutMs:int32)->StagesResult{
+    if(!Local(endpoint,timeoutMs)||target==""){return StageFailure("invalid_local_scope",0,false);}
+    const reply=fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return StageFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(!jsonReply(reply)){return StageFailure("status_or_media_type",reply.Response.Status,false);}
     const result=DecodeStages(reply.Response.Body,maxEntries,stage,attempt);if(!result.Ok){return StageFailure(result.Error,reply.Response.Status,false);}return result;
 }
-pub fn ListApplicationsLocal(endpoint:string,status:string,maxEntries:int32,timeoutMs:int32)->ApplicationsResult{
-    if(!Local(endpoint,timeoutMs)||!Limit(maxEntries)||!(status==""||status=="running"||status=="completed")){return AppFailure("invalid_local_scope",0,false);}
-    var target="/api/v1/applications?limit="+ToString(maxEntries);if(status!=""){target+="&status="+status;}
-    return FetchApps(endpoint,target,maxEntries,"",timeoutMs);
-}
-pub fn GetApplicationLocal(endpoint:string,app:string,timeoutMs:int32)->ApplicationsResult{
-    const base=Scoped(app,"");if(!Local(endpoint,timeoutMs)||base==""){return AppFailure("invalid_local_scope",0,false);}
-    return FetchApps(endpoint,base,1,app,timeoutMs);
-}
-pub fn ListJobsLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->JobsResult{
-    const base=Scoped(app,attempt);
-    if(!Local(endpoint,timeoutMs)||base==""||!Limit(maxEntries)||!(status==""||status=="running"||status=="succeeded"||status=="failed"||status=="unknown")){return JobFailure("invalid_local_scope",0,false);}
-    var target=base+"/jobs";if(status!=""){target+="?status="+status;}return FetchJobs(endpoint,target,maxEntries,-1,timeoutMs);
-}
-pub fn GetJobLocal(endpoint:string,app:string,attempt:string,jobId:int64,timeoutMs:int32)->JobsResult{
-    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(jobId)){return JobFailure("invalid_local_scope",0,false);}
-    return FetchJobs(endpoint,base+"/jobs/"+ToString(jobId),1,jobId,timeoutMs);
-}
-pub fn ListStagesLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->StagesResult{
-    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!Limit(maxEntries)||!(status==""||status=="active"||status=="complete"||status=="pending"||status=="failed")){return StageFailure("invalid_local_scope",0,false);}
-    var target=base+"/stages?details=false&withSummaries=false";if(status!=""){target+="&status="+status;}return FetchStages(endpoint,target,maxEntries,-1,-1,timeoutMs);
-}
-pub fn ListStageAttemptsLocal(endpoint:string,app:string,attempt:string,stageId:int64,maxEntries:int32,timeoutMs:int32)->StagesResult{
-    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(stageId)||!Limit(maxEntries)){return StageFailure("invalid_local_scope",0,false);}
-    return FetchStages(endpoint,base+"/stages/"+ToString(stageId)+"?details=false&withSummaries=false",maxEntries,stageId,-1,timeoutMs);
-}
-pub fn GetStageAttemptLocal(endpoint:string,app:string,attempt:string,stageId:int64,stageAttemptId:int64,timeoutMs:int32)->StagesResult{
-    const base=Scoped(app,attempt);if(!Local(endpoint,timeoutMs)||base==""||!NumberId(stageId)||!NumberId(stageAttemptId)){return StageFailure("invalid_local_scope",0,false);}
-    return FetchStages(endpoint,base+"/stages/"+ToString(stageId)+"/"+ToString(stageAttemptId)+"?details=false&withSummaries=false",1,stageId,stageAttemptId,timeoutMs);
-}
+pub fn ListApplicationsLocal(endpoint:string,status:string,maxEntries:int32,timeoutMs:int32)->ApplicationsResult{return fetchApps(endpoint,PrepareMonitoringTarget("applications","","",status,-1,-1,-1,maxEntries),maxEntries,"",timeoutMs);}
+pub fn GetApplicationLocal(endpoint:string,app:string,timeoutMs:int32)->ApplicationsResult{return fetchApps(endpoint,PrepareMonitoringTarget("application",app,"","",-1,-1,-1,1),1,app,timeoutMs);}
+pub fn ListJobsLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->JobsResult{return fetchJobs(endpoint,PrepareMonitoringTarget("jobs",app,attempt,status,-1,-1,-1,maxEntries),maxEntries,-1,timeoutMs);}
+pub fn GetJobLocal(endpoint:string,app:string,attempt:string,jobId:int64,timeoutMs:int32)->JobsResult{return fetchJobs(endpoint,PrepareMonitoringTarget("job",app,attempt,"",jobId,-1,-1,1),1,jobId,timeoutMs);}
+pub fn ListStagesLocal(endpoint:string,app:string,attempt:string,status:string,maxEntries:int32,timeoutMs:int32)->StagesResult{return fetchStages(endpoint,PrepareMonitoringTarget("stages",app,attempt,status,-1,-1,-1,maxEntries),maxEntries,-1,-1,timeoutMs);}
+pub fn ListStageAttemptsLocal(endpoint:string,app:string,attempt:string,stageId:int64,maxEntries:int32,timeoutMs:int32)->StagesResult{return fetchStages(endpoint,PrepareMonitoringTarget("stage-attempts",app,attempt,"",-1,stageId,-1,maxEntries),maxEntries,stageId,-1,timeoutMs);}
+pub fn GetStageAttemptLocal(endpoint:string,app:string,attempt:string,stageId:int64,stageAttemptId:int64,timeoutMs:int32)->StagesResult{return fetchStages(endpoint,PrepareMonitoringTarget("stage-attempt",app,attempt,"",-1,stageId,stageAttemptId,1),1,stageId,stageAttemptId,timeoutMs);}
 pub fn GetVersionLocal(endpoint:string,timeoutMs:int32)->VersionResult{
     if(!Local(endpoint,timeoutMs)){return VersionFailure("invalid_local_scope",0,false);}
-    const reply=Fetch(endpoint,"/api/v1/version",timeoutMs);
+    const reply=fetch(endpoint,PrepareMonitoringTarget("version","","","",-1,-1,-1,1),timeoutMs);
     if(!reply.TransportOk){return VersionFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
-    if(!JsonReply(reply)){return VersionFailure("status_or_media_type",reply.Response.Status,false);}
-    const doc=Parse(reply.Response.Body);if(!doc.Ok||Json.Type(doc.Value)!="object"){return VersionFailure("invalid_document",200,false);}
-    const v=Text(doc.Value,"spark",128);if(v==""){return VersionFailure("invalid_version",200,false);}
-    return new VersionResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Version:v};
+    if(!jsonReply(reply)){return VersionFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeVersion(reply.Response.Body);if(!result.Ok){return VersionFailure(result.Error,reply.Response.Status,false);}return result;
 }

@@ -1,0 +1,80 @@
+# wang-spark-https (optional native TLS child)
+
+English | [简体中文](README-CN.md) | [API (EN)](docs/api/en/index.html) | [API (中文)](docs/api/zh-CN/index.html)
+
+Verified native Linux x64 musl TLS1.3 transport for bounded **read-only**
+Spark REST v1 monitoring. Root wang-spark remains TLS-free and its local
+diagnostic API loopback-only. Root shared PrepareMonitoringTarget preserves
+the closed operation/selector allowlist; private transport helpers cannot
+be called externally. No arbitrary URI/path, real job submission,
+Spark Connect/DataFrame, cluster execution or production authentication.
+
+Eight verified operations correspond to root local monitoring:
+GetVersionVerified, ListApplicationsVerified, GetApplicationVerified,
+ListJobsVerified, GetJobVerified, ListStagesVerified,
+ListStageAttemptsVerified and GetStageAttemptVerified. Caller independently
+selects exact HTTPS Host, trusted DNS/IP SAN name, approved numeric IPv4:port
+dial endpoint (same port) and one trusted DER CA. Host/name/port/admission
+checked and TLS1.3/HTTP1.1 ALPN verified before any application request.
+No DNS, arbitrary credentials, cookies/authorization headers, redirect,
+retry, secure access token handling, plaintext fallback or system CA bundle.
+This transport establishes peer trust only, not Spark ACL/user authentication;
+tests synthetic loopback, never real monitor/cluster.
+
+Root bounds unchanged (512KiB strict JSON, exact numeric signed64,
+duplicate decoded-key rejection, max256 rows,32 application attempts,
+256 stage IDs/job, scope IDs/expected returned IDs). Selected stage
+details=false, withSummaries=false. Single verified GET; known HTTP/error
+and UnknownOutcome separate, no partial data. Timeout1..60000ms whole
+verified transport. No multi-endpoint snapshot/retention assurance.
+
+## Exact source and native opt-in
+
+Consumer chooses exact same-source root/child pairs and root declaring HTTP
+dependency:
+
+```toml
+spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
+spark_https = { git_package = { origin = "https://github.com/neko233-com/wang-spark", branch = "main", subdir = "https" } }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+```
+
+Install `wang get . --install spark_https --commit <reviewed Spark SHA>
+--install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+Both HTTP rows must be declaring exact pin
+`10438542735efc1cada32c6839fe6da36e35032d`; Spark root/child same
+snapshot. Consumer owns v3 lock, child has no self-referential lock.
+Native x86_64-unknown-linux-musl only, explicit reviewed static TLS
+archive + unwind; no unsupported target fallback.
+
+Replay synthetic gate `https/scripts/RunNativeGate.sh <reviewed Spark SHA>`
+with absolute WANG_GATE_COMPILER, WANG_TLS_STATIC_ARCHIVE and
+WANG_TLS_UNWIND_ARCHIVE. Bounded isolated exact public acquisition,
+existing archive (no rebuild), tiny independent Go TLS1.3 peer, Kiri
+Linux x64 network-none 256MiB/one CPU, no real service or cluster credentials.
+
+## Actual native receipt
+
+Exact Wang1.0.10 compiler
+`b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`,
+trusted TLS archive
+`9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab0292`,
+libunwind `18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449`,
+static x64 ELF `09aa5d6f36bf08ed4f048032a064f554d238c5180ca38e74617152edac905b3b`.
+Strict consumer 12 modules/418 functions/64 structs ownership. Actual
+independent Go TLS1.3 Kiri Linux x64 gate19/19: all eight exact read-only
+monitoring paths, exact 2^53+1 metric, wrong app/job/stage ID, over-cap list,
+escaped duplicate JSON, wrong CA/name without application bytes, URL trust
+scope and unsafe ID predispatch no socket, 302 no replay, truncated TLS
+response. SNI/ALPN and no Authorization/Cookie verified. No real Spark
+or credentials, no other platform. Exact reviewed HTTP and production
+root/child source snapshot via owned local path graph; 21MiB scratch
+removed, container auto-removed. Root strict ownership8 modules/304
+functions/54 structs, VM/native5/5 pure and actual local20/20 each
+after shared path refactor. External caller attempting private generic
+`spark.fetch` is explicitly refused by compiler.
+Generated root checked48 declarations/21 reviewed bilingual/27 structural
+(two globals omitted; prior accidental internal transport declarations
+no longer visible); child8/8 reviewed/0 structural. Both anchor sets and
+byte-identical Check with same compiler; no absolute paths.

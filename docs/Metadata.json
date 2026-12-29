@@ -209,6 +209,28 @@
         "summary": "获取一个精确阶段尝试摘要。",
         "details": "精确阶段及尝试ID，无任务数据，有界本地响应。"
       }
+    },
+    {
+      "id": "wang-spark::function:PrepareMonitoringTarget",
+      "en": {
+        "summary": "Build one closed exact monitoring REST target.",
+        "details": "Allowlisted operation, validated app/attempt/status and numeric IDs; unused selectors must be empty/-1. No arbitrary URI or network."
+      },
+      "zh-CN": {
+        "summary": "构建一个封闭精确监控REST目标。",
+        "details": "白名单操作及已校验应用尝试状态数字ID；未用选择器必须空或-1；无任意URI或网络。"
+      }
+    },
+    {
+      "id": "wang-spark::function:DecodeVersion",
+      "en": {
+        "summary": "Decode one bounded exact version response.",
+        "details": "Strict JSON and string spark field; no endpoint authentication."
+      },
+      "zh-CN": {
+        "summary": "解码一个有界精确版本响应。",
+        "details": "严格JSON及spark字符串字段，不认证端点。"
+      }
     }
   ]
 }

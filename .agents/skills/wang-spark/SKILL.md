@@ -27,3 +27,6 @@ Run wang check .; wang test tests/Monitoring.test.wang --strict -j 1 and
 integration/RunLocalPeer.py. Bounded local owned fixture only. Actual
 receipts README. Regenerate bilingual API with tools/GenerateApi.py
 --wang-root ../wang --wang <reviewed-compiler>, then --check.
+- PrepareMonitoringTarget and DecodeVersion are pure; generic internal fetch
+  is private. Optional native HTTPS read-only child https/README.md, explicit
+  same-source Spark root+child and locked HTTP root+child, no auth/submission.

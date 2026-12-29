@@ -1,0 +1,33 @@
+import spark_https;
+import fs;
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),4);const mode=args[0];const endpoint=args[1];const host=args[2];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[3]));
+    var name="spark.fixture";if(mode=="wrong_name"){name="wrong.fixture";}if(mode=="scope"){name="different.fixture";}
+    if(mode=="apps"){
+        const r=spark_https.ListApplicationsVerified(host,endpoint,name,ca,"running",3,1000);Assert(r.Ok);AssertEq(r.Apps.Get(0).Attempts.Get(1).Id,"2");return;
+    }
+    if(mode=="app"||mode=="wrong_app"){
+        const r=spark_https.GetApplicationVerified(host,endpoint,name,ca,"application_1",1000);if(mode=="app"){Assert(r.Ok);AssertEq(r.Apps.Get(0).Id,"application_1");}else{Assert(!r.Ok&&r.Apps.Len()==0);}return;
+    }
+    if(mode=="jobs"||mode=="over_list"){
+        const r=spark_https.ListJobsVerified(host,endpoint,name,ca,"application_1","2","running",2,1000);if(mode=="jobs"){Assert(r.Ok);AssertEq(r.Jobs.Get(0).Id,7);}else{Assert(!r.Ok&&r.Jobs.Len()==0);}return;
+    }
+    if(mode=="job"||mode=="wrong_job"||mode=="duplicate_json"){
+        const r=spark_https.GetJobVerified(host,endpoint,name,ca,"application_1","2",7,1000);if(mode=="job"){Assert(r.Ok);AssertEq(r.Jobs.Get(0).Id,7);}else{Assert(!r.Ok&&r.Jobs.Len()==0);}return;
+    }
+    if(mode=="stages"){
+        const r=spark_https.ListStagesVerified(host,endpoint,name,ca,"application_1","2","active",2,1000);Assert(r.Ok);AssertEq(r.Stages.Get(0).InputBytes,9007199254740993);return;
+    }
+    if(mode=="attempts"){
+        const r=spark_https.ListStageAttemptsVerified(host,endpoint,name,ca,"application_1","2",2,2,1000);Assert(r.Ok);AssertEq(r.Stages.Len(),2);return;
+    }
+    if(mode=="stage"||mode=="wrong_stage"){
+        const r=spark_https.GetStageAttemptVerified(host,endpoint,name,ca,"application_1","2",2,1,1000);if(mode=="stage"){Assert(r.Ok);AssertEq(r.Stages.Get(0).AttemptId,1);}else{Assert(!r.Ok&&r.Stages.Len()==0);}return;
+    }
+    if(mode=="unsafe_id"){
+        const r=spark_https.GetApplicationVerified(host,endpoint,name,ca,"../private",1000);Assert(!r.Ok&&!r.UnknownOutcome);return;
+    }
+    const result=spark_https.GetVersionVerified(host,endpoint,name,ca,1000);
+    if(mode=="version"){Assert(result.Ok);AssertEq(result.Version,"3.5.8");}
+    else{Assert(!result.Ok);if(mode=="truncate"){Assert(result.UnknownOutcome);}else{Assert(!result.UnknownOutcome);}}
+}

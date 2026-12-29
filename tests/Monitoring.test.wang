@@ -30,3 +30,15 @@ fn StrictLocalEndpointAndIdAdmission(){
     Assert(!spark.GetJobLocal("127.0.0.1:9","app","",-1,10).Ok);
     Assert(!spark.ListStagesLocal("127.0.0.1:9","app","","unknown",1,10).Ok);
 }
+@Test
+fn ClosedSharedMonitoringTarget(){
+    AssertEq(spark.PrepareMonitoringTarget("stage-attempt","application_1","2","",-1,7,3,1),"/api/v1/applications/application_1/2/stages/7/3?details=false&withSummaries=false");
+    AssertEq(spark.PrepareMonitoringTarget("job","application_1","2","",7,-1,-1,1),"/api/v1/applications/application_1/2/jobs/7");
+    AssertEq(spark.PrepareMonitoringTarget("applications","","","completed",-1,-1,-1,8),"/api/v1/applications?limit=8&status=completed");
+    AssertEq(spark.PrepareMonitoringTarget("version","","","",-1,-1,-1,1),"/api/v1/version");
+    AssertEq(spark.PrepareMonitoringTarget("jobs","a/../b","","",-1,-1,-1,1),"");
+    AssertEq(spark.PrepareMonitoringTarget("jobs","a","","",-1,1,-1,1),"");
+    AssertEq(spark.PrepareMonitoringTarget("version","a","","",-1,-1,-1,1),"");
+    AssertEq(spark.PrepareMonitoringTarget("/api/v1/environment","","","",-1,-1,-1,1),"");
+    const r=spark.DecodeVersion(Crypto.HexDecodeBytes("7b22737061726b223a22332e352e38227d"));Assert(r.Ok);AssertEq(r.Version,"3.5.8");
+}

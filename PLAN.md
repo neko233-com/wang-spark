@@ -5,7 +5,9 @@
 - [x] Explicit trusted diagnostic IPv4 loopback client, no redirects/replay/credentials and whole-request deadline.
 - [x] Independent synthetic peer and strict VM/native.
 - [x] Reviewed exact dependency and bilingual API/agent guidance.
-- [ ] Secure explicit native TLS adapter with verified origin/name/CA and actual disposable Spark REST integration.
+- [x] Optional verified native TLS1.3 read-only adapter with closed target builder, private transport, independent synthetic peer.
+- [ ] Exact same-source public TLS child cold installation proof.
+- [ ] Actual disposable Spark service/auth integration.
 - [ ] Standalone REST submission/status with explicit application/artifact and authority, separately typed no hidden retry; kill only explicit authorized request.
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
 - [ ] Spark Connect plan/data execution is separate protocol work, not a monitoring claim.

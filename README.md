@@ -106,3 +106,12 @@ unchanged. Generated bilingual external API checked 51 entry declarations,
 implementation declarations, two global initializers omitted. Both 51-anchor
 locale pages and deterministic byte-identical Check passed. No absolute
 local paths, secrets, native platform or production claim.
+
+Optional verified native TLS1.3 monitoring child [wang-spark-https](https/README.md).
+PrepareMonitoringTarget shares strict closed operation scopes and DecodeVersion
+shares root metadata logic; internal raw path fetch helper is private.
+Root local diagnostic client remains loopback-only, no remote plaintext.
+Native verified TLS child actual Kiri19/19; root shared target/metadata
+refactor pure VM/native5/5 and all existing local20/20 each, private
+transport compile rejection. Root current API48/21 reviewed, child8/8
+reviewed, exact checked contents/determinism. No real cluster or user auth.
