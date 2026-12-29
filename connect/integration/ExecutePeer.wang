@@ -1,0 +1,11 @@
+import "../src/Lib.wang" as connect;
+const Session:string="00112233-4455-6677-8899-aabbccddeeff";const Operation:string="11112233-4455-6677-8899-aabbccddeeff";const Server:string="22222233-4455-6677-8899-aabbccddeeff";
+fn main(){
+ const args=Os.Args();AssertEq(args.Len(),5);const mode=args[0];const endpoint=args[1];
+ const request=connect.PrepareExecuteSql(Session,Operation,"fixture","Wang fixture","SELECT 7 AS n UNION ALL SELECT 9 AS n",1,"");Assert(request.Ok);AssertEq(request.PayloadHex,args[2]);
+ var maxRows:int64=10;if(mode=="row_limit"){maxRows=1;}
+ const result=connect.ExecuteSqlLocal(endpoint,request,1200,8,4096,32768,maxRows);
+ if(mode=="ok"||mode=="complete"||mode=="missing_offset"){Assert(result.Ok&&!result.UnknownOutcome);AssertEq(result.ServerSessionId,Server);AssertEq(result.SessionId,Session);AssertEq(result.OperationId,Operation);AssertEq(result.TotalRows,2);AssertEq(result.Batches.Len(),2);AssertEq(result.Batches.Get(0).RowCount,1);AssertEq(result.Batches.Get(1).StartOffset,1);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(result.Batches.Get(0).Data)),args[3]);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(result.Batches.Get(1).Data)),args[4]);AssertEq(result.ResultComplete,mode=="complete");AssertEq(result.Batches.Get(0).HasStartOffset,mode!="missing_offset");if(mode!="missing_offset"){Assert(result.SchemaHex!=""&&result.MetadataMessages==2);}}
+ else{Assert(!result.Ok&&result.UnknownOutcome&&result.Batches.Len()==0&&result.TotalRows==0);if(mode=="grpc_error"){AssertEq(result.GrpcStatus,7);}else if(mode=="truncated_grpc"){Assert(result.GrpcStatus<0||result.GrpcStatus==0);}else{AssertEq(result.GrpcStatus,0);}}
+ Io.Println("PASS "+mode);
+}

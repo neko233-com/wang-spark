@@ -126,3 +126,6 @@ kill, redirect or retry. Unexpected post-dispatch result unknown. Root
 monitor and native HTTPS monitor remain read-only. Actual strict child,
 VM/native4/4 pure, independent13/13 local wire each, no-dispatch negatives,
 identical cross-lane synthetic approval fingerprint. Child API10/9 reviewed.
+
+- Optional separate [Spark Connect SQL relation client](connect/README.md), official v4.0.0 exact protocol, bounded one local h2c finite ExecutePlan, raw Arrow IPC bytes (not decoder/engine). Independent synthetic17/17 VM/native and pure2/2 per lane. No TLS, live Spark, automatic reattach or replay. SQL may have side effects; test only synthetic.
+- 可选独立 [Spark Connect SQL 模块](connect/README-CN.md)，v4.0.0 精确协议、有限回环h2c调用、原始Arrow字节，非数据引擎。独立合成双通道各17/17，非真实集群。

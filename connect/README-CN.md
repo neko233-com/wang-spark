@@ -1,0 +1,22 @@
+# Wang Spark Connect
+
+可选 `connect` 子模块，实现 Spark v4.0.0 的有限 SQL 关系 ExecutePlan
+协议：显式会话、用户、操作、计划和已观察服务端会话标识，严格响应关联，
+一次有限 h2c 回环调用，原样返回 Arrow IPC 批次字节。
+
+- `PrepareExecuteSql`：明确不可重连选项，SQL UTF-8 最大8192字节。
+  不是只读 SQL 解析器，查询可能产生服务端副作用，调用方必须授权。
+- `ExecuteSqlLocal`：仅127.0.0.1，单期限，不转发凭证，不重放、不重连、
+  不向远端发送明文。无 TLS 生产支持。
+- `DecodeExecuteStream`：最多128消息、每条256KiB、总封装1MiB；
+  精确UUID关联、拒绝重复/非法字段、偏移错误和未知响应类型。
+  只接受完整终止、无部分结果；失败未知时不重试。
+- Arrow 字节与声明行数不等于 Arrow 解码，schema/metrics 保持不透明；
+  不实现 DataFrame 引擎、Spark 集群、通用 SQL 分析或真实服务认证。
+
+独立合成 HTTP/2 线协议 VM/原生各17/17；纯测试各2/2，包含准确请求黄金向量、
+空批次、边界和会话关联。336字节 Arrow IPC V5 测试流由官方布局生成，
+原样字节与哈希验证，无外部 Arrow SDK 解码、无 Spark JVM、无真实集群。
+官方精确版本、依赖和复现见 [EN](README.md)。
+
+[中文 API](docs/api/zh-CN/index.html) | [English API](docs/api/en/index.html)

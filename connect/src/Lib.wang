@@ -1,0 +1,123 @@
+// Apache Spark Connect v4.0.0 schema field numbers (release tag fa33ea0).
+// Narrow non-reattachable SQL relation execution; opaque Arrow IPC bytes.
+import grpc;
+import protobuf;
+import utf8;
+
+pub class ExecuteRequest { readonly Ok:bool; readonly Error:string; readonly SessionId:string; readonly OperationId:string; readonly ObservedServerSessionId:string; readonly PayloadHex:string; private readonly seal:string; }
+pub class ArrowBatch { readonly ResponseId:string; readonly RowCount:int64; readonly StartOffset:int64; readonly HasStartOffset:bool; readonly Data:bytes; }
+pub class ExecuteResult { Ok:bool; Error:string; UnknownOutcome:bool; GrpcStatus:int32; SessionId:string; OperationId:string; ServerSessionId:string; TotalRows:int64; SchemaHex:string; MetadataMessages:int32; ResultComplete:bool; Batches:List<ArrowBatch>; }
+class Blob { Ok:bool; Hex:string; }
+class Frame { Ok:bool; Error:string; Session:string; Operation:string; Response:string; Server:string; Arrow:bool; BatchHex:string; Schema:bool; SchemaHex:string; Metadata:bool; Complete:bool; }
+class Batch { Ok:bool; Rows:int64; Offset:int64; OffsetPresent:bool; Data:bytes; }
+fn failure(code:string,uncertain:bool,status:int32)->ExecuteResult{return new ExecuteResult{Ok:false,Error:code,UnknownOutcome:uncertain,GrpcStatus:status,SessionId:"",OperationId:"",ServerSessionId:"",TotalRows:0,SchemaHex:"",MetadataMessages:0,ResultComplete:false,Batches:List.New()};}
+fn badRequest(code:string)->ExecuteRequest{return new ExecuteRequest{Ok:false,Error:code,SessionId:"",OperationId:"",ObservedServerSessionId:"",PayloadHex:"",seal:""};}
+fn uuid(value:string)->bool{
+    const b=value.AsBytes();if(b.Len()!=36){return false;}
+    for i in 0..36{const c=b[i];if(i==8||i==13||i==18||i==23){if(c!=45){return false;}}else if(!((c>=48&&c<=57)||(c>=97&&c<=102))){return false;}}
+    return value!="00000000-0000-0000-0000-000000000000";
+}
+fn text(value:string,limit:int32,empty:bool,multiline:bool)->bool{
+    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!utf8.valid(b)){return false;}
+    for i in 0..b.Len(){const c=b[i];if((c<32&&!(multiline&&(c==9||c==10||c==13)))||c==127){return false;}}return true;
+}
+// Explicit caller-selected SQL; this is NOT a read-only SQL parser or a
+// safety guarantee. Caller must authorize any server-side side effects.
+pub fn PrepareExecuteSql(sessionId:string,operationId:string,userId:string,userName:string,query:string,planId:int64,observedServerSessionId:string)->ExecuteRequest{
+    if(!uuid(sessionId)||!uuid(operationId)||(observedServerSessionId!=""&&!uuid(observedServerSessionId))||!text(userId,128,false,false)||!text(userName,128,true,false)||!text(query,8192,false,true)||query.Trim()==""||planId<1){return badRequest("invalid_execute_scope");}
+    const user=protobuf.NewWriter();protobuf.WriteStringField(user,1,userId);protobuf.WriteStringField(user,2,userName);
+    const common=protobuf.NewWriter();protobuf.WriteVarintField(common,2,planId);
+    const sql=protobuf.NewWriter();protobuf.WriteStringField(sql,1,query);
+    const relation=protobuf.NewWriter();protobuf.WriteMessageField(relation,1,protobuf.Bytes(common));protobuf.WriteMessageField(relation,10,protobuf.Bytes(sql));
+    const plan=protobuf.NewWriter();protobuf.WriteMessageField(plan,1,protobuf.Bytes(relation));
+    // Explicit RequestOption.reattach_options empty submessage = false.
+    const option=protobuf.NewWriter();protobuf.WriteTag(option,1,2);protobuf.WriteBytesRaw(option,"");
+    const request=protobuf.NewWriter();protobuf.WriteStringField(request,1,sessionId);protobuf.WriteMessageField(request,2,protobuf.Bytes(user));protobuf.WriteMessageField(request,3,protobuf.Bytes(plan));protobuf.WriteStringField(request,4,"wang-spark-connect/0.1");protobuf.WriteMessageField(request,5,protobuf.Bytes(option));protobuf.WriteStringField(request,6,operationId);protobuf.WriteStringField(request,8,observedServerSessionId);
+    return new ExecuteRequest{Ok:true,Error:"",SessionId:sessionId,OperationId:operationId,ObservedServerSessionId:observedServerSessionId,PayloadHex:protobuf.Bytes(request),seal:"checked-spark-connect-v4"};
+}
+fn validRequest(request:ExecuteRequest)->bool{return request.Ok&&request.seal=="checked-spark-connect-v4"&&uuid(request.SessionId)&&uuid(request.OperationId)&&(request.ObservedServerSessionId==""||uuid(request.ObservedServerSessionId))&&request.PayloadHex.Len()>0&&request.PayloadHex.Len()<=20000;}
+// Reuse protobuf reader; verify minimally encoded tag/length/unsigned int64,
+// and reject malformed/unknown/duplicate singular fields at this protocol layer.
+fn checkedTag(r:protobuf.Reader)->protobuf.Tag{
+    const before=r.Pos;const tag=protobuf.ReadTag(r);if(!protobuf.ReaderOk(r)||tag.Field==0){return new protobuf.Tag{Field:0,Wire:-1};}const w=protobuf.NewWriter();protobuf.WriteTag(w,tag.Field,tag.Wire);
+    if(!protobuf.ReaderOk(r)||r.Pos-before!=protobuf.Bytes(w).Len()){return new protobuf.Tag{Field:0,Wire:-1};}return new protobuf.Tag{Field:tag.Field,Wire:tag.Wire};
+}
+fn blob(r:protobuf.Reader,limit:int32)->Blob{
+    const before=r.Pos;const hex=protobuf.ReadBytesRaw(r);const w=protobuf.NewWriter();protobuf.WriteUnsignedVarint(w,(hex.Len()/2) as uint64);
+    if(!protobuf.ReaderOk(r)||hex.Len()/2>limit||r.Pos-before!=protobuf.Bytes(w).Len()+hex.Len()){return new Blob{Ok:false,Hex:""};}
+    return new Blob{Ok:true,Hex:hex};
+}
+fn nonnegative(r:protobuf.Reader)->int64{
+    const before=r.Pos;const n=protobuf.ReadUnsignedVarint(r);const w=protobuf.NewWriter();protobuf.WriteUnsignedVarint(w,n);
+    if(!protobuf.ReaderOk(r)||n>9223372036854775807 as uint64||r.Pos-before!=protobuf.Bytes(w).Len()){return -1;}return n as int64;
+}
+fn idText(value:Blob)->string{if(!value.Ok||value.Hex.Len()!=72){return "";}const b=Crypto.HexDecodeBytes(value.Hex);if(!utf8.valid(b)){return "";}const s=b.AsString();if(!uuid(s)){return "";}return s;}
+fn badFrame(code:string)->Frame{return new Frame{Ok:false,Error:code,Session:"",Operation:"",Response:"",Server:"",Arrow:false,BatchHex:"",Schema:false,SchemaHex:"",Metadata:false,Complete:false};}
+fn decodeFrame(hex:string)->Frame{
+    const r=protobuf.NewReader(hex);var session="";var operation="";var response="";var server="";var arrow=false;var batchHex="";var schema=false;var schemaHex="";var metadata=false;var complete=false;var responseType=false;const seen:Map<int64,bool> = Map.New();var observed:int32=0;
+    while(!protobuf.BytesAtEnd(r)){
+        const tag=checkedTag(r);if(tag.Field==0||tag.Wire!=2){return badFrame("invalid_response_field");}
+        if(tag.Field!=6&&seen.Has(tag.Field)){return badFrame("duplicate_response_field");}seen.Set(tag.Field,true);
+        const value=blob(r,262144);if(!value.Ok){return badFrame("invalid_response_length");}
+        if(tag.Field==1){session=idText(value);}
+        else if(tag.Field==12){operation=idText(value);}
+        else if(tag.Field==13){response=idText(value);}
+        else if(tag.Field==15){server=idText(value);}
+        else if(tag.Field==2){if(responseType){return badFrame("multiple_response_types");}responseType=true;arrow=true;batchHex=value.Hex;}
+        else if(tag.Field==7){if(value.Hex==""){return badFrame("empty_schema");}schema=true;schemaHex=value.Hex;metadata=true;}
+        else if(tag.Field==4){metadata=true;}
+        else if(tag.Field==6){observed+=1;if(observed>16){return badFrame("observed_metrics_limit");}metadata=true;}
+        else if(tag.Field==14){if(responseType||value.Hex!=""){return badFrame("invalid_completion");}responseType=true;complete=true;}
+        else if(tag.Field==18){if(responseType){return badFrame("multiple_response_types");}responseType=true;metadata=true;}
+        else{return badFrame("unsupported_response_field");}
+    }
+    if(!protobuf.ReaderOk(r)||session==""||operation==""||response==""||server==""||(!arrow&&!metadata&&!complete)){return badFrame("response_identity_or_payload");}
+    return new Frame{Ok:true,Error:"",Session:session,Operation:operation,Response:response,Server:server,Arrow:arrow,BatchHex:batchHex,Schema:schema,SchemaHex:schemaHex,Metadata:metadata,Complete:complete};
+}
+fn badBatch()->Batch{return new Batch{Ok:false,Rows:0,Offset:0,OffsetPresent:false,Data:Bytes.New(0)};}
+fn decodeBatch(hex:string)->Batch{
+    const r=protobuf.NewReader(hex);var rows:int64=0;var offset:int64=0;var offsetPresent=false;var data=Bytes.New(0);const seen:Map<int64,bool> = Map.New();
+    while(!protobuf.BytesAtEnd(r)){
+        const tag=checkedTag(r);if(tag.Field==0||seen.Has(tag.Field)){return badBatch();}seen.Set(tag.Field,true);
+        if(tag.Field==1&&tag.Wire==0){rows=nonnegative(r);if(rows<0){return badBatch();}}
+        else if(tag.Field==2&&tag.Wire==2){const b=blob(r,262144);if(!b.Ok||b.Hex==""){return badBatch();}data=Crypto.HexDecodeBytes(b.Hex);}
+        else if(tag.Field==3&&tag.Wire==0){offset=nonnegative(r);if(offset<0){return badBatch();}offsetPresent=true;}
+        else{return badBatch();}
+    }
+    if(!protobuf.ReaderOk(r)||!seen.Has(2)){return badBatch();}
+    return new Batch{Ok:true,Rows:rows,Offset:offset,OffsetPresent:offsetPresent,Data:data};
+}
+fn validLimits(messages:int32,messageBytes:int32,envelopeBytes:int32,maxRows:int64)->bool{return messages>=1&&messages<=128&&messageBytes>=1&&messageBytes<=262144&&envelopeBytes>=5&&envelopeBytes<=1048576&&maxRows>=1&&maxRows<=1000000000;}
+// Pure finite collection. No Arrow decoding or row_count verification against
+// IPC body; metadata fields are bounded opaque, schema preserved once.
+pub fn DecodeExecuteStream(request:ExecuteRequest,messages:List<bytes>,maxMessages:int32,maxMessageBytes:int32,maxEnvelopeBytes:int32,maxRows:int64)->ExecuteResult{
+    if(!validRequest(request)||!validLimits(maxMessages,maxMessageBytes,maxEnvelopeBytes,maxRows)||messages.Len()<1||messages.Len()>maxMessages){return failure("invalid_execute_collection",false,-1);}
+    const batches:List<ArrowBatch> = List.New();const ids:Map<string,bool> = Map.New();var server="";var schema="";var total:int64=0;var received:int32=0;var metadata:int32=0;var complete=false;
+    for i in 0..messages.Len(){
+        const data=messages.Get(i);if(data.Len()>maxMessageBytes||data.Len()>maxEnvelopeBytes-5-received||complete){return failure("response_limit_or_after_complete",false,-1);}received+=data.Len()+5;
+        const frame=decodeFrame(Crypto.HexEncode(data));if(!frame.Ok){return failure(frame.Error,false,-1);}
+        if(frame.Session!=request.SessionId||frame.Operation!=request.OperationId||ids.Has(frame.Response)||(server!=""&&server!=frame.Server)||(request.ObservedServerSessionId!=""&&request.ObservedServerSessionId!=frame.Server)){return failure("response_correlation",false,-1);}
+        server=frame.Server;ids.Set(frame.Response,true);if(frame.Schema){if(schema!=""){return failure("duplicate_schema",false,-1);}schema=frame.SchemaHex;}
+        if(frame.Metadata){metadata+=1;}if(frame.Complete){complete=true;}
+        if(frame.Arrow){const batch=decodeBatch(frame.BatchHex);if(!batch.Ok||(batch.OffsetPresent&&batch.Offset!=total)||batch.Rows>maxRows-total){return failure("invalid_arrow_batch_or_row_limit",false,-1);}
+            batches.Push(new ArrowBatch{ResponseId:frame.Response,RowCount:batch.Rows,StartOffset:total,HasStartOffset:batch.OffsetPresent,Data:batch.Data.Slice(0,batch.Data.Len())});total+=batch.Rows;
+        }
+    }
+    if(batches.Len()==0){return failure("missing_arrow_batch",false,-1);}
+    return new ExecuteResult{Ok:true,Error:"",UnknownOutcome:false,GrpcStatus:0,SessionId:request.SessionId,OperationId:request.OperationId,ServerSessionId:server,TotalRows:total,SchemaHex:schema,MetadataMessages:metadata,ResultComplete:complete,Batches:batches};
+}
+fn endpointOk(endpoint:string)->bool{
+    if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()>15){return false;}const b=endpoint.AsBytes();if(b.Len()<11||b[10]==48){return false;}var port:int32=0;for i in 10..b.Len(){if(b[i]<48||b[i]>57){return false;}port=port*10+b[i]-48;}return port>=1&&port<=65535;
+}
+// One opt-in loopback h2c RPC, separate session/user/operation identities;
+// non-reattachable and no automatic retries/redirects. One deadline shared
+// across connect, handshake and call; nonzero gRPC may still have side effects.
+pub fn ExecuteSqlLocal(endpoint:string,request:ExecuteRequest,timeoutMs:int32,maxMessages:int32,maxMessageBytes:int32,maxEnvelopeBytes:int32,maxRows:int64)->ExecuteResult{
+    if(!endpointOk(endpoint)||!validRequest(request)||timeoutMs<1||timeoutMs>60000||!validLimits(maxMessages,maxMessageBytes,maxEnvelopeBytes,maxRows)){return failure("invalid_local_scope",false,-1);}
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;const client=grpc.NewH2cClientBounded(endpoint,timeoutMs);
+    if(!client.Connected){grpc.H2cClose(client);return failure("connect_or_handshake_failed",false,-1);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){grpc.H2cClose(client);return failure("deadline",false,-1);}client.TimeoutMs=remaining as int32;
+    const reply=grpc.H2cServerStreamCollect(client,"/spark.connect.SparkConnectService/ExecutePlan",endpoint,request.PayloadHex,maxMessages,maxMessageBytes,maxEnvelopeBytes);grpc.H2cClose(client);
+    if(!reply.Ok){return failure(reply.Error,reply.UnknownOutcome||reply.GrpcStatus>=0,reply.GrpcStatus);}
+    const result=DecodeExecuteStream(request,reply.Messages,maxMessages,maxMessageBytes,maxEnvelopeBytes,maxRows);if(!result.Ok){result.UnknownOutcome=true;result.GrpcStatus=0;}return result;
+}

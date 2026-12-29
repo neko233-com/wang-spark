@@ -12,5 +12,6 @@
 - [x] Standalone exact public cold child install and no-network fingerprint plus source-provenance API proof.
 - [ ] Actual verified secure standalone control against authorized disposable Spark service; kill only separately explicit authorized request.
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
-- [ ] Spark Connect plan/data execution is separate protocol work, not a monitoring claim.
+- [x] Separate optional Spark Connect v4.0.0 bounded SQL relation local finite ExecutePlan, opaque Arrow batches, exact synthetic VM/native17/17 and pure2/2 each.
+- [ ] Spark Connect secure gRPC/TLS authentication, live service interoperability, typed Arrow IPC decoding and broader DataFrame plans remain separate.
 - [ ] Windows x64/Linux x64 native platform acceptance.
