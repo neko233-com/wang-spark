@@ -78,3 +78,16 @@ Generated root checked48 declarations/21 reviewed bilingual/27 structural
 (two globals omitted; prior accidental internal transport declarations
 no longer visible); child8/8 reviewed/0 structural. Both anchor sets and
 byte-identical Check with same compiler; no absolute paths.
+
+Actual exact public cold same-source graph: Spark root and HTTPS child
+`cc9e632541cde520031082d133cd394dce78a983`, HTTP root/HTTPS child
+`10438542735efc1cada32c6839fe6da36e35032d`.
+Four exact v3 rows in isolated owned public cache; strict installed
+12 modules/418 functions/64 structs ownership passed. Lock byte-identical
+SHA256 `f285ff13b6076c1fc2b8045728b2838080c42ac51523b7f1a3ab909255016a64`.
+Installed child source-provenance inventory
+`452c909584d59fb3051afe33dfa2d674cb2925a07c3f41c9f078040bed14158f`
+matches direct eight supported declarations (all reviewed), both locale
+anchors and deterministic Check. Same frozen compiler, no additional
+native execution, archive build or user cache mutation; isolated cache
+removed. Prior Kiri receipt remains separate actual native execution.

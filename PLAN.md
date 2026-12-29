@@ -6,7 +6,7 @@
 - [x] Independent synthetic peer and strict VM/native.
 - [x] Reviewed exact dependency and bilingual API/agent guidance.
 - [x] Optional verified native TLS1.3 read-only adapter with closed target builder, private transport, independent synthetic peer.
-- [ ] Exact same-source public TLS child cold installation proof.
+- [x] Exact same-source public TLS child cold install and source-provenance API proof (four v3 rows unchanged).
 - [ ] Actual disposable Spark service/auth integration.
 - [ ] Standalone REST submission/status with explicit application/artifact and authority, separately typed no hidden retry; kill only explicit authorized request.
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
