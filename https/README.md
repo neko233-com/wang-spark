@@ -109,5 +109,21 @@ A maintainer may explicitly select `WANG_GATE_PREPARE_PEER=1` for a separate
 synthetic peer preparation run (no Go dependency downloads). Go/openssl/Docker
 are independent test-driver tools, not Wang application build/runtime
 dependencies; no live cluster.
-Stock provider actual receipt remains separate until verified; historical
-external-provider results are not stock0 proof.
+Historical external-provider results are not stock0 proof; see exact compiler-owned receipt below.
+
+## Actual compiler-owned stock0 receipt
+
+Exact reviewed package graph: `846843be5ecd5c5242ba3dd5083babd7e75cc4d5` root and HTTPS child,
+HTTP root/HTTPS child `10438542735efc1cada32c6839fe6da36e35032d`, four v3 rows verified.
+Compiler Wang 1.0.10 SHA256 `f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6` from public core
+`8b3b314023df0a2fff2bd960edaa42ee7736539c`. Fresh isolated source acquisition,
+then strict check (12/424/64 modules/functions/structs), clean HOME, Git-only
+PATH for exact source custody, no external TLS archive, external C compiler
+or SDK. Lock and compiler hashes unchanged. Actual static Linux amd64 target ELF
+`cc588b8ed386a24f3f4d70f8d62719e1668df7657b07d40df8ca20c2292c56b6`; independent offline Go maintainer peer `ea7ba6d974eca501646058f18aa2c0e39e54c8303a605fead61d61784525f44b`.
+**19/19 read-only HTTPS monitoring endpoints, wrong identity, oversized list, duplicate JSON, wrong CA/name/scope/identifier, redirect and truncation refusals.** Cached amd64 guest on physical AArch64 Kiri, 1 CPU/256 MiB,
+network none; synthetic scratch and container removed.
+No physical x64 throughput, live cluster, cloud credentials, other targets
+or VM/WBC TLS claim. Reproduce using reviewed absolute compiler and
+`CWANG=0 WANG_GATE_PREPARE_PEER=1 bash scripts/RunNativeGate.sh 846843be5ecd5c5242ba3dd5083babd7e75cc4d5`
+from this HTTPS child; independent test tools only, no application dependency.

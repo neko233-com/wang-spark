@@ -31,3 +31,5 @@ no real Spark or credentials; never submit/kill tasks or access user logs.
 <!-- /wang-cwang-policy:v2 -->
 
 - Owner permits external Git solely for package source acquisition/custody. Typed stock0 gate PATH contains only approved Git, clean HOME/isolated exact source cache; no C/compiler/provider/downloader tool, actual child PATH empty. No fallback or custody weakening.
+
+- Exact actual official stock0 Linux amd64 guest receipt: 19/19 read-only HTTPS monitoring endpoints, wrong identity, oversized list, duplicate JSON, wrong CA/name/scope/identifier, redirect and truncation refusals; root/child `846843be5ecd5c5242ba3dd5083babd7e75cc4d5`, HTTP `10438542735efc1cada32c6839fe6da36e35032d`, compiler `f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6`, four locked v3 rows unchanged, clean HOME Git-only PATH/no external archives. Physical AArch64 Kiri; synthetic independent peer only, no real cluster or other platforms. See README.
