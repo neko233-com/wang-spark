@@ -82,3 +82,14 @@ Generated exact checked API10 declarations/9 individually reviewed bilingual
 supported contracts/1 structural-only, two global initializers omitted.
 Both locale anchors and byte-identical Check pass; no secret or absolute
 local path included.
+
+Actual public exact cold child source `eaddbcdb4a90e406b642c3ab1d7cbd89bc1a5857`
+selected standalone and root same-source, HTTP exact10438542. Three-row
+v3 application lock SHA256
+`64926eb00fe5692a37a87d2a474853dbc39edd3f675055266c24fb2643ac194d`
+byte-identical; strict installed consumer9 modules/283 functions/47 structs,
+ownership and actual no-network fingerprint VM plan passed. Installed child
+provenance inventory `6d95c283c9c9e15b4831142ae5954bfdf848116be5be24f681ac01f52dcbb69c`
+matches all ten direct entries (9 reviewed,1 structural), both locale
+anchors and deterministic Check. Same frozen compiler, no submission,
+no Spark master or real artifact; isolated public cache removed.

@@ -9,7 +9,7 @@
 - [x] Exact same-source public TLS child cold install and source-provenance API proof (four v3 rows unchanged).
 - [ ] Actual disposable Spark service/auth integration.
 - [x] Separate typed standalone synthetic loopback submission/status, explicit artifact/class/master/endpoint and approval fingerprint, no retry.
-- [ ] Standalone exact public cold child installation proof.
+- [x] Standalone exact public cold child install and no-network fingerprint plus source-provenance API proof.
 - [ ] Actual verified secure standalone control against authorized disposable Spark service; kill only separately explicit authorized request.
 - [ ] Broader bounded executor/task and SQL status monitoring, no raw logs/environment leakage.
 - [ ] Spark Connect plan/data execution is separate protocol work, not a monitoring claim.
