@@ -166,3 +166,5 @@ Clean-environment stock Linux amd64 ELF SHA256
 actual native independent peer 3/3 nullable, prior wide and prior int32,
 child only CWANG=0/PATH empty on Kiri ARM64 server (amd64 target execution,
 not physical x64 throughput). No user archive or external compiler.
+
+Current nullable exact v3 cold proof: Spark source154010775c9869662a8b88243f5bd991eefeeef1 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/356/46, actual no-network VM empty malformed IPC rejection and no partial value or mask. Four-row lock unchanged SHA256 98fcdc4cfb81bde991825c58a81450bebb4f0e5787da45f2e48645cf552982bf; installed API20/14 exact same direct entries deterministic EN/ZH Check, inventory SHA256 3661d2ecb86f7685f0f594d9c47e51f5f843b14a4763e5d30e33f9d59070d2f2. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.

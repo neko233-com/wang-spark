@@ -55,3 +55,5 @@ Values逐行对齐，Validity为低位优先紧凑位图（1表示非空）、Nu
 仍限256KiB/65536行/128批，不支持通用Arrow布局、字典、压缩或多列。
 显式CWANG=0受影响纯测试VM/WBC各6/6，独立H2C线协议VM3/3；无真实Spark。
 空PATH构建的stock Linux amd64目标产物实际独立线协议3/3（Kiri ARM64主机，非物理x64性能），子进程仅CWANG=0与空PATH；无用户档案或外部编译器。
+
+Current nullable exact v3 cold proof: Spark source154010775c9869662a8b88243f5bd991eefeeef1 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/356/46, actual no-network VM empty malformed IPC rejection and no partial value or mask. Four-row lock unchanged SHA256 98fcdc4cfb81bde991825c58a81450bebb4f0e5787da45f2e48645cf552982bf; installed API20/14 exact same direct entries deterministic EN/ZH Check, inventory SHA256 3661d2ecb86f7685f0f594d9c47e51f5f843b14a4763e5d30e33f9d59070d2f2. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.
