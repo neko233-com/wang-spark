@@ -1,11 +1,93 @@
 {
   "format": "wang-api-metadata/1",
   "entries": [
-    {"id":"wang-spark-connect::class:ExecuteRequest","en":{"summary":"Immutable checked SQL relation request.","details":"Session/operation/observed server session UUIDs and sensitive payload hex. Do not log query material."},"zh-CN":{"summary":"不可变的已检查 SQL 关系请求。","details":"会话、操作、已观察服务端会话 UUID；敏感正文十六进制，不记录查询材料。"}},
-    {"id":"wang-spark-connect::class:ArrowBatch","en":{"summary":"One opaque Arrow IPC batch receipt.","details":"Declared row count, ordered offset and raw bytes; no Arrow decoder or data-level row count validation."},"zh-CN":{"summary":"一份不透明 Arrow IPC 批次回执。","details":"声明行数、顺序偏移、原始字节；不解析 Arrow 或验证正文实际行数。"}},
-    {"id":"wang-spark-connect::class:ExecuteResult","en":{"summary":"Finite correlated execution result.","details":"All-or-nothing collected batches, exact IDs and declared counts; opaque schema, metadata count and optional terminal marker. Unknown outcome forbids replay."},"zh-CN":{"summary":"有限并关联校验的执行结果。","details":"全有或全无的批次、精确标识与声明行数；不透明 schema、元信息计数及可选完成标记。未知结果禁止重放。"}},
-    {"id":"wang-spark-connect::function:PrepareExecuteSql","en":{"summary":"Prepare one Spark Connect v4.0.0 SQL relation plan.","details":"Explicit non-reattachable request, UTF-8 query <=8192 bytes, UUID session/operation, positive plan ID. SQL may have server-side effects; caller authorizes."},"zh-CN":{"summary":"准备一个 Spark Connect v4.0.0 SQL 关系计划。","details":"显式不可重连，UTF-8 查询<=8192字节，会话/操作 UUID、正计划ID；SQL可能有服务端副作用，调用方负责授权。"}},
-    {"id":"wang-spark-connect::function:DecodeExecuteStream","en":{"summary":"Decode one bounded finite ExecutePlan response collection.","details":"1–128 messages, <=256KiB each, <=1MiB envelopes, <=1e9 declared rows; reject identity/duplicate/offset/type/length mismatch and no partial result."},"zh-CN":{"summary":"解码有界有限 ExecutePlan 响应集合。","details":"1–128消息、每条<=256KiB、封装总计<=1MiB、声明行数<=10亿；拒绝标识、重复、偏移、类型和长度异常，无部分结果。"}},
-    {"id":"wang-spark-connect::function:ExecuteSqlLocal","en":{"summary":"One explicit loopback h2c ExecutePlan RPC.","details":"Literal 127.0.0.1, one deadline; reuse wang-grpc, no automatic replay/reattach, remote plaintext or TLS. Actual independent VM/native17 modes."},"zh-CN":{"summary":"一次显式回环 h2c ExecutePlan RPC。","details":"仅字面127.0.0.1，单期限，复用 wang-grpc；无自动重放/重连、远程明文或TLS。独立VM/原生各17模式。"}}
+    {
+      "id": "wang-spark-connect::class:ExecuteRequest",
+      "en": {
+        "summary": "Immutable checked SQL relation request.",
+        "details": "Session/operation/observed server session UUIDs and sensitive payload hex. Do not log query material."
+      },
+      "zh-CN": {
+        "summary": "不可变的已检查 SQL 关系请求。",
+        "details": "会话、操作、已观察服务端会话 UUID；敏感正文十六进制，不记录查询材料。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::class:ArrowBatch",
+      "en": {
+        "summary": "One opaque Arrow IPC batch receipt.",
+        "details": "Declared row count, ordered offset and raw bytes. No implicit decoding; optional narrow int32 decoder separately validates its subset."
+      },
+      "zh-CN": {
+        "summary": "一份不透明 Arrow IPC 批次回执。",
+        "details": "声明行数、顺序偏移、原始字节。不隐式解析；可选独立 int32 子集解析。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::class:ExecuteResult",
+      "en": {
+        "summary": "Finite correlated execution result.",
+        "details": "All-or-nothing collected batches, exact IDs and declared counts; opaque schema, metadata count and optional terminal marker. Unknown outcome forbids replay."
+      },
+      "zh-CN": {
+        "summary": "有限并关联校验的执行结果。",
+        "details": "全有或全无的批次、精确标识与声明行数；不透明 schema、元信息计数及可选完成标记。未知结果禁止重放。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:PrepareExecuteSql",
+      "en": {
+        "summary": "Prepare one Spark Connect v4.0.0 SQL relation plan.",
+        "details": "Explicit non-reattachable request, UTF-8 query <=8192 bytes, UUID session/operation, positive plan ID. SQL may have server-side effects; caller authorizes."
+      },
+      "zh-CN": {
+        "summary": "准备一个 Spark Connect v4.0.0 SQL 关系计划。",
+        "details": "显式不可重连，UTF-8 查询<=8192字节，会话/操作 UUID、正计划ID；SQL可能有服务端副作用，调用方负责授权。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeExecuteStream",
+      "en": {
+        "summary": "Decode one bounded finite ExecutePlan response collection.",
+        "details": "1–128 messages, <=256KiB each, <=1MiB envelopes, <=1e9 declared rows; reject identity/duplicate/offset/type/length mismatch and no partial result."
+      },
+      "zh-CN": {
+        "summary": "解码有界有限 ExecutePlan 响应集合。",
+        "details": "1–128消息、每条<=256KiB、封装总计<=1MiB、声明行数<=10亿；拒绝标识、重复、偏移、类型和长度异常，无部分结果。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:ExecuteSqlLocal",
+      "en": {
+        "summary": "One explicit loopback h2c ExecutePlan RPC.",
+        "details": "Literal 127.0.0.1, one deadline; reuse wang-grpc, no automatic replay/reattach, remote plaintext or TLS. Actual independent VM/native17 modes."
+      },
+      "zh-CN": {
+        "summary": "一次显式回环 h2c ExecutePlan RPC。",
+        "details": "仅字面127.0.0.1，单期限，复用 wang-grpc；无自动重放/重连、远程明文或TLS。独立VM/原生各17模式。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::class:Int32ColumnResult",
+      "en": {
+        "summary": "Exact bounded single signed int32 column result.",
+        "details": "No partial values on error; verified row count for admitted V5 scalar layout only."
+      },
+      "zh-CN": {
+        "summary": "精确有界单个有符号 int32 列结果。",
+        "details": "错误无部分值；仅经批准的 V5 标量布局验证行数。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeInt32ArrowColumn",
+      "en": {
+        "summary": "Explicit narrow Arrow IPC V5 nonnullable signed int32 decoder.",
+        "details": "One exact named column, <=256KiB IPC and <=65536 rows, canonical forward references/back-vtables, 8-byte aligned plain records, exact EOS and declared rows. Reject nulls, dictionary, compression, custom metadata, other types/layout. Pure VM/native/WBC2/2; wire positive both."
+      },
+      "zh-CN": {
+        "summary": "显式窄范围 Arrow IPC V5 非空有符号 int32 解析器。",
+        "details": "单精确命名列，IPC<=256KiB、行数<=65536，正向引用和后置表索引、8字节对齐普通记录、精确EOS和声明行数。拒绝空值、字典、压缩、自定义信息、其它类型/布局。三通道纯测试各2/2，线协议双通道通过。"
+      }
+    }
   ]
 }

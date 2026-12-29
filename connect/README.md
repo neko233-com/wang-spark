@@ -29,7 +29,7 @@ Source field layout independently implemented; no Apache runtime copied.
   for explicit non-reattachable request; successful gRPC terminal status
   required, no partial result after any failure. A failed post-dispatch SQL
   may have effects; UnknownOutcome does not imply safe retry.
-- ArrowBatch carries raw IPC bytes and **declared** row counts; not Arrow
+- ArrowBatch carries raw IPC bytes and **declared** row counts; not automatic Arrow
   decoding, DataFrame evaluation, live server compatibility or query safety.
   Batch data and query result may be sensitive.
 
@@ -57,7 +57,7 @@ and pure 2/2 each including zero-row, caps, observed ID, no remote dial.
 Generated 336-byte Arrow IPC V5 single-int32 streams (values 7,9), and empty
 stream fixture based on [Arrow 19.0.0 Message.fbs](https://github.com/apache/arrow/blob/apache-arrow-19.0.0/format/Message.fbs)
 and [Schema.fbs](https://github.com/apache/arrow/blob/apache-arrow-19.0.0/format/Schema.fbs).
-Exact bytes/hash verified, no external Arrow SDK decoded these fixtures,
+Exact bytes/hash verified in the initial raw stage; no external Arrow SDK decoded these fixtures,
 no Spark JVM or actual Spark execution. Current gRPC bounded message cap is
 smaller than normal large Arrow batches; deployment must deliberately choose
 appropriate server batch limits, not assume production compatibility.
@@ -78,3 +78,27 @@ WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
 
 Fresh exact v3 cold consumer Spark Connect source3d2800cd720564795f3d6aee2646906988e7cdc4, grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200, protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2, bytes44e15f7b388dbb69010033fe22d0ef0464b548de (exact explicit named historical dependency, no latest override). Strict9/282/35, actual Mac VM no-network plan and nonloopback refusal. Unchanged lock SHA256 2d20006c9a910290eca35852da8c94aa2cc1471e9517786f901f651274d72852; installed child API9/6 exact direct entries deterministic EN/ZH Check, inventory f98ca08721f4f57e9e596d4f7006f0a71082efe156a023e7aea93531d605eec2. Cache1.3MiB; source actual synthetic17/17 each separate, no live Spark.
+
+### Optional narrow Arrow scalar decoding
+
+DecodeInt32ArrowColumn(batch, expectedName, maxRows) explicitly decodes
+one nonnullable signed int32 column from bounded Arrow IPC V5 stream
+(<=256KiB, <=65536 rows and <=128 record batches). Exact one named schema,
+forward FlatBuffer references/backward vtables with bounded widths/alignment,
+plain int32 records, zero validity bitmap/no nulls, exact body and buffers,
+8-byte padding, declared row count and EOS. No dictionary, compression,
+custom metadata, general Arrow/FlatBuffers, multiple columns, nullable/other
+types, other valid but noncanonical layouts, or partial results. Raw response
+collection remains available without decoding.
+
+Pure synthetic signed values 7, -17, int32 extrema, empty and malformed
+metadata/offset/schema/null/buffer/EOS cases actual VM/native/WBC2/2 each.
+Targeted independent real local H2C positive ExecutePlan stream round-trip
+then scalar decode 7,9 actual VM/native1/1 each. Strict9 modules/299
+functions/37 structs. No external Arrow implementation/live Spark proof.
+
+    python3 -B integration/GenerateScalarGolden.py --check
+    wang test tests/Scalar.test.wang --strict -j1
+    wang test tests/Scalar.test.wang --strict --native -j1
+    wang test tests/Scalar.test.wang --strict --wbc -j1
+    WANG_GATE_MODE=ok WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py

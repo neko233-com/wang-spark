@@ -12,7 +12,7 @@
   精确UUID关联、拒绝重复/非法字段、偏移错误和未知响应类型。
   只接受完整终止、无部分结果；失败未知时不重试。
 - Arrow 字节与声明行数不等于 Arrow 解码，schema/metrics 保持不透明；
-  不实现 DataFrame 引擎、Spark 集群、通用 SQL 分析或真实服务认证。
+  不隐式解析 Arrow；不实现 DataFrame 引擎、Spark 集群、通用 SQL 分析或真实服务认证。
 
 独立合成 HTTP/2 线协议 VM/原生各17/17；纯测试各2/2，包含准确请求黄金向量、
 空批次、边界和会话关联。336字节 Arrow IPC V5 测试流由官方布局生成，
@@ -22,3 +22,14 @@
 [中文 API](docs/api/zh-CN/index.html) | [English API](docs/api/en/index.html)
 
 Fresh exact v3 cold consumer Spark Connect source3d2800cd720564795f3d6aee2646906988e7cdc4, grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200, protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2, bytes44e15f7b388dbb69010033fe22d0ef0464b548de (exact explicit named historical dependency, no latest override). Strict9/282/35, actual Mac VM no-network plan and nonloopback refusal. Unchanged lock SHA256 2d20006c9a910290eca35852da8c94aa2cc1471e9517786f901f651274d72852; installed child API9/6 exact direct entries deterministic EN/ZH Check, inventory f98ca08721f4f57e9e596d4f7006f0a71082efe156a023e7aea93531d605eec2. Cache1.3MiB; source actual synthetic17/17 each separate, no live Spark.
+
+### 可选窄范围 Arrow 标量解析
+
+DecodeInt32ArrowColumn(batch, expectedName, maxRows) 显式解析 Arrow IPC V5
+单个非空有符号 int32 列，最多256KiB、65536行、128记录批。严格检查
+列名、FlatBuffer表及偏移、宽度和对齐、无空值普通记录、缓冲与正文、
+声明行数及EOS。拒绝字典、压缩、自定义元信息、其他列/类型及不支持布局，
+无部分结果。无通用 Arrow 解码器或外部SDK互操作证明。
+
+纯VM/原生/WBC各2/2，包含负数、int32最大最小、空批及非法元数据；
+独立回环实际 H2C 返回后解码7、9，VM/原生各1/1。复现脚本见英文。

@@ -68,5 +68,6 @@ if __name__=='__main__':
   subprocess.run([compiler,'check',str(ROOT/'integration/ExecutePeer.wang')],check=True,timeout=30)
   subprocess.run([compiler,'build-bin',str(ROOT/'integration/ExecutePeer.wang'),'--no-plugins','-o',str(out)],check=True,timeout=60)
   exe=out/('wang-spark-connect.exe' if os.name=='nt' else 'wang-spark-connect')
+  selected=os.environ.get('WANG_GATE_MODE',','.join(MODES)).split(',');assert selected and all(mode in MODES for mode in selected)
   for lane,base in [('vm',[compiler,'run',str(ROOT/'integration/ExecutePeer.wang'),'--']),('native',[str(exe)])]:
-   for mode in MODES:run_case(base,mode);print(lane,mode,'PASS',flush=True)
+   for mode in selected:run_case(base,mode);print(lane,mode,'PASS',flush=True)
