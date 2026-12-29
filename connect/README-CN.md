@@ -57,3 +57,13 @@ Values逐行对齐，Validity为低位优先紧凑位图（1表示非空）、Nu
 空PATH构建的stock Linux amd64目标产物实际独立线协议3/3（Kiri ARM64主机，非物理x64性能），子进程仅CWANG=0与空PATH；无用户档案或外部编译器。
 
 Current nullable exact v3 cold proof: Spark source154010775c9869662a8b88243f5bd991eefeeef1 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/356/46, actual no-network VM empty malformed IPC rejection and no partial value or mask. Four-row lock unchanged SHA256 98fcdc4cfb81bde991825c58a81450bebb4f0e5787da45f2e48645cf552982bf; installed API20/14 exact same direct entries deterministic EN/ZH Check, inventory SHA256 3661d2ecb86f7685f0f594d9c47e51f5f843b14a4763e5d30e33f9d59070d2f2. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.
+
+### 精确非空 UTF-8 列
+
+DecodeUtf8ArrowColumn 显式接收一列非空普通 Utf8 V5，三个规范缓冲：无有效位图、
+rows+1 个32位偏移、精确字节数据。偏移从0单调到精确数据长度，逐值验证UTF8；
+多字节字符不能被行边界拆开。保留空串、全空串记录、零行、内嵌NUL、多字节及emoji，
+零行与单个空串不同。验证全部元数据、正文对齐、记录数、声明行及EOS后才返回逐行字符串，
+错误无部分结果。仍限256KiB/65536行/128批，拒绝 nullable/Binary/LargeUtf8/Utf8View/
+字典/压缩及其它布局。CWANG=0受影响纯测试各VM/WBC8/8，独立线协议VM及stock Linux
+amd64目标原生各4/4（Kiri ARM64主机，非物理性能）。详见英文确切编译器与产物哈希。

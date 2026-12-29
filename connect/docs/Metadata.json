@@ -154,6 +154,28 @@
         "summary": "显式单个可空有符号 int32 Arrow IPC V5 列解析器。",
         "details": "同样256KiB/65536行/128批上限；精确可空schema、低位位图或零空值时省略；验证位图长度和计数、对齐偏移及EOS。拒绝其它布局，输出空槽置零。"
       }
+    },
+    {
+      "id": "wang-spark-connect::class:Utf8ColumnResult",
+      "en": {
+        "summary": "Exact row-aligned UTF-8 string values.",
+        "details": "Empty strings are ordinary values, embedded NUL bytes preserved; row count and no partial list on failure."
+      },
+      "zh-CN": {
+        "summary": "精确逐行 UTF-8 字符串返回。",
+        "details": "空串是普通值，保留内嵌NUL字节；精确行数，失败无部分结果。"
+      }
+    },
+    {
+      "id": "wang-spark-connect::function:DecodeUtf8ArrowColumn",
+      "en": {
+        "summary": "Explicit one nonnullable signed-offset Utf8 Arrow IPC V5 column decoder.",
+        "details": "256KiB/65536 row/128 record limits. Exact 32-bit monotonic offsets start zero and finish at exact data length, per-value UTF-8 and canonical buffers/body/EOS; no Binary, large/view, dictionary, nullable or partial decode."
+      },
+      "zh-CN": {
+        "summary": "显式单个非空32位偏移 Utf8 Arrow IPC V5 列解析器。",
+        "details": "256KiB/65536行/128批；32位偏移从0单调至精确数据长度，逐值UTF8及规范缓存、正文和EOS；拒绝Binary、large/view、字典、可空或部分解析。"
+      }
     }
   ]
 }

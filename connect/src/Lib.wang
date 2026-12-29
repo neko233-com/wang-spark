@@ -179,6 +179,7 @@ fn scalarSchema(data:bytes,tablePos:int32,name:string,kind:int32,widthBytes:int3
     if(!field.Ok||tableByte(data,field,1,0)!=nullableFlag||tableByte(data,field,2,0)!=kind||scalarWidth(field,data,4)>=0||scalarWidth(field,data,6)>=0){return false;}
     if(!flatName(data,tableRef(data,field,0),name)){return false;}
     const children=scalarWidth(field,data,5);if(children>=0&&!flatVector(data,tableRef(data,field,5),0,4,4)){return false;}
+    if(kind==5){const stringType=flatTable(data,tableRef(data,field,3),[0]);return widthBytes==0&&stringType.Ok&&stringType.Fields==0;}
     if(kind==3){const floating=flatTable(data,tableRef(data,field,3),[2]);return widthBytes==8&&floating.Ok&&tableShort(data,floating,0,-1)==2;}
     if(kind!=2){return false;}const integer=flatTable(data,tableRef(data,field,3),[4,1]);if(!integer.Ok||tableByte(data,integer,1,0)!=1){return false;}
     const width=scalarWidth(integer,data,0);return width>=0&&u32(data,width)==widthBytes*8;
@@ -194,11 +195,11 @@ fn scalarRecordRows(data:bytes,tablePos:int32,bodyBytes:int64,limit:int64,widthB
     if(bodyBytes!=((rows*(widthBytes as int64)+7)/8)*8){return -1;}return rows;
 }
 
-class ScalarWindow { Offset:int32; Rows:int32; BitmapOffset:int32; BitmapBytes:int32; NullCount:int32; }
+class ScalarWindow { Offset:int32; Rows:int32; BitmapOffset:int32; BitmapBytes:int32; NullCount:int32; DataOffset:int32; DataBytes:int32; }
 // A separate nullable record layout admits exactly one LSB validity bitmap,
 // or absent bitmap only at zero null count. Offsets are validated before reads.
 fn bitWeight(index:int32)->int32{if(index==0){return 1;}if(index==1){return 2;}if(index==2){return 4;}if(index==3){return 8;}if(index==4){return 16;}if(index==5){return 32;}if(index==6){return 64;}return 128;}
-fn badRecordWindow()->ScalarWindow{return new ScalarWindow{Offset:0,Rows:-1,BitmapOffset:0,BitmapBytes:0,NullCount:0};}
+fn badRecordWindow()->ScalarWindow{return new ScalarWindow{Offset:0,Rows:-1,BitmapOffset:0,BitmapBytes:0,NullCount:0,DataOffset:0,DataBytes:0};}
 fn nullableRecordWindow(metadata:bytes,recordPos:int32,body:bytes,bodyPos:int32,bodyBytes:int64,limit:int64)->ScalarWindow{
     const record=flatTable(metadata,recordPos,[8,4,4,4,4]);if(!record.Ok||scalarWidth(record,metadata,3)>=0||scalarWidth(record,metadata,4)>=0){return badRecordWindow();}
     const rows=tableLong(metadata,record,0,0);if(rows<0||rows>limit||rows>65536){return badRecordWindow();}
@@ -218,14 +219,29 @@ fn nullableRecordWindow(metadata:bytes,recordPos:int32,body:bytes,bodyPos:int32,
         const remainder=rows%8;if(remainder!=0&&body[bodyPos+(bitmapBytes as int32)-1]>=bitWeight(remainder as int32)){return badRecordWindow();}
         if(actualNulls!=nulls){return badRecordWindow();}
     }
-    return new ScalarWindow{Offset:bodyPos+(valueOffset as int32),Rows:rows as int32,BitmapOffset:bodyPos,BitmapBytes:bitmapBytes as int32,NullCount:nulls as int32};
+    return new ScalarWindow{Offset:bodyPos+(valueOffset as int32),Rows:rows as int32,BitmapOffset:bodyPos,BitmapBytes:bitmapBytes as int32,NullCount:nulls as int32,DataOffset:0,DataBytes:0};
+}
+// Plain Utf8 uses a zero-length validity buffer, int32 offsets and exact
+// byte data. Validate every individual UTF-8 segment (not merely aggregate).
+fn utf8RecordWindow(metadata:bytes,recordPos:int32,body:bytes,bodyPos:int32,bodyBytes:int64,limit:int64)->ScalarWindow{
+    const record=flatTable(metadata,recordPos,[8,4,4,4,4]);if(!record.Ok||scalarWidth(record,metadata,3)>=0||scalarWidth(record,metadata,4)>=0){return badRecordWindow();}
+    const rows=tableLong(metadata,record,0,0);if(rows<0||rows>limit||rows>65536){return badRecordWindow();}
+    const nodes=tableRef(metadata,record,1);const buffers=tableRef(metadata,record,2);
+    if(!flatVector(metadata,nodes,1,16,8)||!flatVector(metadata,buffers,3,16,8)||u63(metadata,nodes+4)!=rows||u63(metadata,nodes+12)!=0){return badRecordWindow();}
+    const offsetsBytes=(rows+1)*4;const dataOffset=((offsetsBytes+7)/8)*8;const dataBytes=u63(metadata,buffers+44);
+    if(u63(metadata,buffers+4)!=0||u63(metadata,buffers+12)!=0||u63(metadata,buffers+20)!=0||u63(metadata,buffers+28)!=offsetsBytes||u63(metadata,buffers+36)!=dataOffset||dataBytes<0||dataBytes>262144||bodyBytes!=dataOffset+((dataBytes+7)/8)*8){return badRecordWindow();}
+    if(bodyPos<0||bodyBytes>body.Len()-bodyPos||u32(body,bodyPos)!=0){return badRecordWindow();}
+    const valuesPos=bodyPos+(dataOffset as int32);var prior:int64=0;
+    for i in 0..(rows as int32){const next=u32(body,bodyPos+(i+1)*4);if(next<prior||next>dataBytes){return badRecordWindow();}if(next>prior&&!utf8.valid(body.Slice(valuesPos+(prior as int32),valuesPos+(next as int32)))){return badRecordWindow();}prior=next;}
+    if(prior!=dataBytes){return badRecordWindow();}
+    return new ScalarWindow{Offset:bodyPos,Rows:rows as int32,BitmapOffset:0,BitmapBytes:0,NullCount:0,DataOffset:valuesPos,DataBytes:dataBytes as int32};
 }
 class ScalarWindows { Ok:bool; Error:string; Rows:int64; Windows:List<ScalarWindow>; }
 fn badWindows(code:string)->ScalarWindows{return new ScalarWindows{Ok:false,Error:code,Rows:0,Windows:List.New()};}
 // Shared exact metadata/body validation before any typed values are returned.
 // Record windows contain offsets only, never a second whole IPC payload.
 fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,widthBytes:int32,nullable:bool)->ScalarWindows{
-    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144||!((kind==2&&(widthBytes==4||widthBytes==8))||(kind==3&&widthBytes==8))||(nullable&&(kind!=2||widthBytes!=4))){return badWindows("invalid_scalar_scope");}
+    if(!text(expectedName,64,false,false)||maxRows<0||maxRows>65536||batch.RowCount<0||batch.RowCount>maxRows as int64||batch.Data.Len()<8||batch.Data.Len()>262144||!((kind==2&&(widthBytes==4||widthBytes==8))||(kind==3&&widthBytes==8)||(kind==5&&widthBytes==0))||(nullable&&(kind!=2||widthBytes!=4))){return badWindows("invalid_scalar_scope");}
     const data=batch.Data;var pos:int32=0;var schema=false;var records:int32=0;var total:int64=0;const windows:List<ScalarWindow> = List.New();
     while(pos<data.Len()){
         if(pos>data.Len()-8||u32(data,pos)!=4294967295){return badWindows("invalid_ipc_continuation");}
@@ -241,8 +257,9 @@ fn scalarWindows(batch:ArrowBatch,expectedName:string,maxRows:int32,kind:int32,w
         if(headerKind==1&&!schema&&records==0&&bodyBytes==0){if(!scalarSchema(metadata,header,expectedName,kind,widthBytes,nullable)){return badWindows("unsupported_scalar_schema");}schema=true;}
         else if(headerKind==3&&schema){
             if(records>=128){return badWindows("record_limit");}
-            if(nullable){const window=nullableRecordWindow(metadata,header,data,pos,bodyBytes,(maxRows as int64)-total);if(window.Rows<0||(window.Rows as int64)>batch.RowCount-total){return badWindows("invalid_nullable_record");}total+=window.Rows as int64;windows.Push(window);}
-            else{const rows=scalarRecordRows(metadata,header,bodyBytes,(maxRows as int64)-total,widthBytes);if(rows<0||rows>batch.RowCount-total){return badWindows("invalid_scalar_record");}windows.Push(new ScalarWindow{Offset:pos,Rows:rows as int32,BitmapOffset:0,BitmapBytes:0,NullCount:0});total+=rows;}records+=1;
+            if(kind==5){const window=utf8RecordWindow(metadata,header,data,pos,bodyBytes,(maxRows as int64)-total);if(window.Rows<0||(window.Rows as int64)>batch.RowCount-total){return badWindows("invalid_utf8_record");}total+=window.Rows as int64;windows.Push(window);}
+            else if(nullable){const window=nullableRecordWindow(metadata,header,data,pos,bodyBytes,(maxRows as int64)-total);if(window.Rows<0||(window.Rows as int64)>batch.RowCount-total){return badWindows("invalid_nullable_record");}total+=window.Rows as int64;windows.Push(window);}
+            else{const rows=scalarRecordRows(metadata,header,bodyBytes,(maxRows as int64)-total,widthBytes);if(rows<0||rows>batch.RowCount-total){return badWindows("invalid_scalar_record");}windows.Push(new ScalarWindow{Offset:pos,Rows:rows as int32,BitmapOffset:0,BitmapBytes:0,NullCount:0,DataOffset:0,DataBytes:0});total+=rows;}records+=1;
         }else{return badWindows("unsupported_stream_order");}
         pos+=bodyBytes as int32;
     }
@@ -297,4 +314,18 @@ pub fn DecodeNullableInt32ArrowColumn(batch:ArrowBatch,expectedName:string,maxRo
         }else{values.Push(0);}row+=1;
     }}
     return new NullableInt32ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,NullCount:nulls,Values:values,Validity:validity};
+}
+
+// Exact nonnullable UTF-8 strings; empty values are ordinary values, not null.
+pub class Utf8ColumnResult { readonly Ok:bool; readonly Error:string; readonly Name:string; readonly Rows:int64; readonly Values:List<string>; }
+fn utf8ColumnFailure(code:string)->Utf8ColumnResult{return new Utf8ColumnResult{Ok:false,Error:code,Name:"",Rows:0,Values:List.New()};}
+pub fn DecodeUtf8ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32)->Utf8ColumnResult{
+    const parsed=scalarWindows(batch,expectedName,maxRows,5,0,false);if(!parsed.Ok){return utf8ColumnFailure(parsed.Error);}
+    const values:List<string> = List.New();
+    for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);var prior:int32=0;for i in 0..window.Rows{
+        const next=u32(batch.Data,window.Offset+(i+1)*4) as int32;
+        if(next<prior||next>window.DataBytes){return utf8ColumnFailure("invalid_utf8_body");}
+        if(next==prior){values.Push("");}else{values.Push(batch.Data.Slice(window.DataOffset+prior,window.DataOffset+next).AsString());}prior=next;
+    }}
+    return new Utf8ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Values:values};
 }

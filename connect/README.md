@@ -168,3 +168,33 @@ child only CWANG=0/PATH empty on Kiri ARM64 server (amd64 target execution,
 not physical x64 throughput). No user archive or external compiler.
 
 Current nullable exact v3 cold proof: Spark source154010775c9869662a8b88243f5bd991eefeeef1 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/356/46, actual no-network VM empty malformed IPC rejection and no partial value or mask. Four-row lock unchanged SHA256 98fcdc4cfb81bde991825c58a81450bebb4f0e5787da45f2e48645cf552982bf; installed API20/14 exact same direct entries deterministic EN/ZH Check, inventory SHA256 3661d2ecb86f7685f0f594d9c47e51f5f843b14a4763e5d30e33f9d59070d2f2. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.
+
+### Exact nonnullable UTF-8 column
+
+`DecodeUtf8ArrowColumn` explicitly admits one named nonnullable plain Utf8
+field in the bounded Arrow IPC V5 stream. Three canonical buffers: absent
+validity (zero nulls), int32 offsets of length rows+1, and exact byte data.
+Offsets start at zero, never decrease, end at exact data length, and each
+individual string segment must be valid UTF-8. A valid aggregate that splits
+one multibyte character across two rows is rejected. Empty strings (including
+all-empty records), empty record, embedded NUL, multibyte text and emoji are
+preserved as values; zero rows is distinct from one empty string. All metadata,
+body alignment, record counts, declared total rows and EOS checked before
+returning the row-aligned `Values:List<string>`. No partial list on failure.
+Same 256KiB/65536 rows/128 records limits; rejects nullable, Binary, LargeUtf8,
+Utf8View, dictionaries, compression, other layouts and general Arrow decoding.
+Based on [Arrow 19 variable-size binary layout](https://arrow.apache.org/docs/19.0/format/Columnar.html#variable-size-binary-layout).
+
+    python3 -B integration/GenerateUtf8Golden.py --check
+    CWANG=0 wang test tests/Utf8Scalar.test.wang --strict -j1
+    CWANG=0 wang test tests/Utf8Scalar.test.wang --strict --wbc -j1
+    CWANG=0 WANG_GATE_MODE=utf8_text WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+
+Exact stock compiler 1.0.10 SHA256
+`f53016a392856729590194a02263f88c58ca3fbe30e0b8d2163335134beb3e18`;
+affected UTF8/nullable/wide/int32 pure VM/WBC each8/8, local independent wire
+VM4/4, strict10/359/47. Clean-environment stock Linux amd64 ELF SHA256
+`6d527726b47c0c79d6d8dfe9297dbaa607ad41bba1da4d374af73b690a542b1e`, actual
+native wire4/4 on Kiri ARM64 server (amd64 target execution, not physical
+x64 throughput), child only CWANG=0 and PATH empty. No external archive,
+external system compiler, actual Spark or general Arrow SDK.

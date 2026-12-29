@@ -5,7 +5,7 @@ from ArrowFixture import arrow
 from ProtocolFixture import request,messages,PATH,query_for,arrow_for
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 PREFACE=b'PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n'
-MODES=('ok','complete','missing_offset','wrong_session','wrong_operation','wrong_server','duplicate_response','wrong_offset','duplicate_field','noncanonical','unknown','malformed_batch','missing_arrow','row_limit','after_complete','grpc_error','truncated_grpc','wide_int64','wide_float64','nullable_int32')
+MODES=('ok','complete','missing_offset','wrong_session','wrong_operation','wrong_server','duplicate_response','wrong_offset','duplicate_field','noncanonical','unknown','malformed_batch','missing_arrow','row_limit','after_complete','grpc_error','truncated_grpc','wide_int64','wide_float64','nullable_int32','utf8_text')
 def take(sock,n):
  out=bytearray()
  while len(out)<n:
