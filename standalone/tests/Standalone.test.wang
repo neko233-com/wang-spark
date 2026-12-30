@@ -1,43 +1,43 @@
-import "../src/Lib.wang" as standalone;
-fn Spec()->standalone.SubmissionSpec{
+import "../src/Lib.wang" as SparkStandalone;
+fn Spec()->SparkStandalone.SubmissionSpec{
     const args:List<string> = List.New();args.Push("10");args.Push("fixture arg");
-    return new standalone.SubmissionSpec{ArtifactUri:"file:/fixtures/task.jar",MainClass:"example.Fixture",MasterUri:"spark://127.0.0.1:7077",AppName:"fixture",ClientSparkVersion:"3.5.8",DriverMemoryMiB:512,DriverCores:1,Args:args};
+    return new SparkStandalone.SubmissionSpec{ArtifactUri:"file:/fixtures/task.jar",MainClass:"example.Fixture",MasterUri:"spark://127.0.0.1:7077",AppName:"fixture",ClientSparkVersion:"3.5.8",DriverMemoryMiB:512,DriverCores:1,Args:args};
 }
 @Test
 fn TypedSubmissionPlanApprovalBindsEndpointAndArtifact(){
-    const spec=Spec();const plan=standalone.BuildSubmission("127.0.0.1:6066",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);
+    const spec=Spec();const plan=SparkStandalone.BuildSubmission("127.0.0.1:6066",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);
     Assert(plan.Ok);AssertEq(plan.Fingerprint.Len(),64);Assert(plan.Body.Len()<1024);
     const body=Json.Parse(plan.Body.AsString());AssertEq(Json.AsString(Json.Get(body,"action")),"CreateSubmissionRequest");
     AssertEq(Json.AsString(Json.Get(body,"appResource")),"file:/fixtures/task.jar");
     AssertEq(Json.Len(Json.Get(body,"environmentVariables")),0);
-    const other=standalone.BuildSubmission("127.0.0.1:6067",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);
+    const other=SparkStandalone.BuildSubmission("127.0.0.1:6067",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);
     Assert(other.Ok&&other.Fingerprint!=plan.Fingerprint);
-    Assert(!standalone.BuildSubmission("192.0.2.1:6066",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
-    Assert(!standalone.BuildSubmission("127.0.0.1:6066",spec,"file:/different.jar",spec.MainClass,spec.MasterUri).Ok);
-    const denied=standalone.SubmitLocal("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri,plan.Fingerprint,false,10);Assert(!denied.Ok&&!denied.UnknownOutcome);
+    Assert(!SparkStandalone.BuildSubmission("192.0.2.1:6066",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    Assert(!SparkStandalone.BuildSubmission("127.0.0.1:6066",spec,"file:/different.jar",spec.MainClass,spec.MasterUri).Ok);
+    const denied=SparkStandalone.SubmitLocal("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri,plan.Fingerprint,false,10);Assert(!denied.Ok&&!denied.UnknownOutcome);
 }
 @Test
 fn ExplicitCreateAcceptanceAndRejection(){
     const ok=Json.Object();ok.Put("action",Json.FromString("CreateSubmissionResponse"));ok.Put("serverSparkVersion",Json.FromString("3.5.8"));ok.Put("success",Json.FromBool(true));ok.Put("submissionId",Json.FromString("driver-123"));
-    const created=standalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes());Assert(created.Ok);AssertEq(created.SubmissionId,"driver-123");
-    ok.Put("success",Json.FromBool(false));Assert(!standalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes()).Ok);
-    ok.Put("submissionId",Json.Null());const negative=standalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes());Assert(!negative.Ok);AssertEq(negative.Error,"submission_rejected");
-    ok.Put("success",Json.FromBool(true));AssertEq(standalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes()).Error,"invalid_response");
+    const created=SparkStandalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes());Assert(created.Ok);AssertEq(created.SubmissionId,"driver-123");
+    ok.Put("success",Json.FromBool(false));Assert(!SparkStandalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes()).Ok);
+    ok.Put("submissionId",Json.Null());const negative=SparkStandalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes());Assert(!negative.Ok);AssertEq(negative.Error,"submission_rejected");
+    ok.Put("success",Json.FromBool(true));AssertEq(SparkStandalone.DecodeCreateResponse(Json.Stringify(ok).AsBytes()).Error,"invalid_response");
 }
 @Test
 fn ExactStatusIdentityAndNoUntrustedScope(){
     const doc=Json.Object();doc.Put("action",Json.FromString("SubmissionStatusResponse"));doc.Put("serverSparkVersion",Json.FromString("3.5.8"));doc.Put("success",Json.FromBool(true));doc.Put("submissionId",Json.FromString("driver-123"));doc.Put("driverState",Json.FromString("RUNNING"));
-    const result=standalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-123");Assert(result.Ok);AssertEq(result.DriverState,"RUNNING");
-    Assert(!standalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-456").Ok);
-    Assert(!standalone.StatusLocal("127.0.0.1:9","driver-../private",10).Ok);
-    doc.Put("driverState",Json.FromString("unknown-new"));Assert(!standalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-123").Ok);
+    const result=SparkStandalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-123");Assert(result.Ok);AssertEq(result.DriverState,"RUNNING");
+    Assert(!SparkStandalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-456").Ok);
+    Assert(!SparkStandalone.StatusLocal("127.0.0.1:9","driver-../private",10).Ok);
+    doc.Put("driverState",Json.FromString("unknown-new"));Assert(!SparkStandalone.DecodeStatusResponse(Json.Stringify(doc).AsBytes(),"driver-123").Ok);
 }
 @Test
 fn RejectUnsafeSubmissionShapes(){
     const spec=Spec();
-    spec.ArtifactUri="https://example.com/task.jar";Assert(!standalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
-    spec.ArtifactUri="file:/fixtures/../task.jar";Assert(!standalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
-    spec.ArtifactUri="file:/fixtures/task.jar";spec.MainClass="org.apache.spark.deploy.SparkSubmit";Assert(!standalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
-    spec.MainClass="example.Fixture";spec.MasterUri="spark://192.0.2.1:7077";Assert(!standalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
-    spec.MasterUri="spark://127.0.0.1:7077";spec.DriverCores=17;Assert(!standalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    spec.ArtifactUri="https://example.com/task.jar";Assert(!SparkStandalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    spec.ArtifactUri="file:/fixtures/../task.jar";Assert(!SparkStandalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    spec.ArtifactUri="file:/fixtures/task.jar";spec.MainClass="org.apache.spark.deploy.SparkSubmit";Assert(!SparkStandalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    spec.MainClass="example.Fixture";spec.MasterUri="spark://192.0.2.1:7077";Assert(!SparkStandalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
+    spec.MasterUri="spark://127.0.0.1:7077";spec.DriverCores=17;Assert(!SparkStandalone.BuildSubmission("127.0.0.1:9",spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri).Ok);
 }

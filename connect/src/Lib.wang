@@ -1,9 +1,9 @@
 // Apache Spark Connect v4.0.0 schema field numbers (release tag fa33ea0).
 // Narrow non-reattachable SQL relation execution; opaque Arrow IPC bytes.
-import grpc;
-import protobuf;
-import utf8;
-import binary;
+import Grpc;
+import Protobuf;
+import Utf8;
+import Binary;
 
 pub class ExecuteRequest { readonly Ok:bool; readonly Error:string; readonly SessionId:string; readonly OperationId:string; readonly ObservedServerSessionId:string; readonly PayloadHex:string; private readonly seal:string; }
 pub class ArrowBatch { readonly ResponseId:string; readonly RowCount:int64; readonly StartOffset:int64; readonly HasStartOffset:bool; readonly Data:bytes; }
@@ -19,44 +19,44 @@ fn uuid(value:string)->bool{
     return value!="00000000-0000-0000-0000-000000000000";
 }
 fn text(value:string,limit:int32,empty:bool,multiline:bool)->bool{
-    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!utf8.valid(b)){return false;}
+    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!Utf8.valid(b)){return false;}
     for i in 0..b.Len(){const c=b[i];if((c<32&&!(multiline&&(c==9||c==10||c==13)))||c==127){return false;}}return true;
 }
 // Explicit caller-selected SQL; this is NOT a read-only SQL parser or a
 // safety guarantee. Caller must authorize any server-side side effects.
 pub fn PrepareExecuteSql(sessionId:string,operationId:string,userId:string,userName:string,query:string,planId:int64,observedServerSessionId:string)->ExecuteRequest{
     if(!uuid(sessionId)||!uuid(operationId)||(observedServerSessionId!=""&&!uuid(observedServerSessionId))||!text(userId,128,false,false)||!text(userName,128,true,false)||!text(query,8192,false,true)||query.Trim()==""||planId<1){return badRequest("invalid_execute_scope");}
-    const user=protobuf.NewWriter();protobuf.WriteStringField(user,1,userId);protobuf.WriteStringField(user,2,userName);
-    const common=protobuf.NewWriter();protobuf.WriteVarintField(common,2,planId);
-    const sql=protobuf.NewWriter();protobuf.WriteStringField(sql,1,query);
-    const relation=protobuf.NewWriter();protobuf.WriteMessageField(relation,1,protobuf.Bytes(common));protobuf.WriteMessageField(relation,10,protobuf.Bytes(sql));
-    const plan=protobuf.NewWriter();protobuf.WriteMessageField(plan,1,protobuf.Bytes(relation));
+    const user=Protobuf.NewWriter();Protobuf.WriteStringField(user,1,userId);Protobuf.WriteStringField(user,2,userName);
+    const common=Protobuf.NewWriter();Protobuf.WriteVarintField(common,2,planId);
+    const sql=Protobuf.NewWriter();Protobuf.WriteStringField(sql,1,query);
+    const relation=Protobuf.NewWriter();Protobuf.WriteMessageField(relation,1,Protobuf.Bytes(common));Protobuf.WriteMessageField(relation,10,Protobuf.Bytes(sql));
+    const plan=Protobuf.NewWriter();Protobuf.WriteMessageField(plan,1,Protobuf.Bytes(relation));
     // Explicit RequestOption.reattach_options empty submessage = false.
-    const option=protobuf.NewWriter();protobuf.WriteTag(option,1,2);protobuf.WriteBytesRaw(option,"");
-    const request=protobuf.NewWriter();protobuf.WriteStringField(request,1,sessionId);protobuf.WriteMessageField(request,2,protobuf.Bytes(user));protobuf.WriteMessageField(request,3,protobuf.Bytes(plan));protobuf.WriteStringField(request,4,"wang-spark-connect/0.1");protobuf.WriteMessageField(request,5,protobuf.Bytes(option));protobuf.WriteStringField(request,6,operationId);protobuf.WriteStringField(request,8,observedServerSessionId);
-    return new ExecuteRequest{Ok:true,Error:"",SessionId:sessionId,OperationId:operationId,ObservedServerSessionId:observedServerSessionId,PayloadHex:protobuf.Bytes(request),seal:"checked-spark-connect-v4"};
+    const option=Protobuf.NewWriter();Protobuf.WriteTag(option,1,2);Protobuf.WriteBytesRaw(option,"");
+    const request=Protobuf.NewWriter();Protobuf.WriteStringField(request,1,sessionId);Protobuf.WriteMessageField(request,2,Protobuf.Bytes(user));Protobuf.WriteMessageField(request,3,Protobuf.Bytes(plan));Protobuf.WriteStringField(request,4,"wang-spark-connect/0.1");Protobuf.WriteMessageField(request,5,Protobuf.Bytes(option));Protobuf.WriteStringField(request,6,operationId);Protobuf.WriteStringField(request,8,observedServerSessionId);
+    return new ExecuteRequest{Ok:true,Error:"",SessionId:sessionId,OperationId:operationId,ObservedServerSessionId:observedServerSessionId,PayloadHex:Protobuf.Bytes(request),seal:"checked-spark-connect-v4"};
 }
 fn validRequest(request:ExecuteRequest)->bool{return request.Ok&&request.seal=="checked-spark-connect-v4"&&uuid(request.SessionId)&&uuid(request.OperationId)&&(request.ObservedServerSessionId==""||uuid(request.ObservedServerSessionId))&&request.PayloadHex.Len()>0&&request.PayloadHex.Len()<=20000;}
 // Reuse protobuf reader; verify minimally encoded tag/length/unsigned int64,
 // and reject malformed/unknown/duplicate singular fields at this protocol layer.
-fn checkedTag(r:protobuf.Reader)->protobuf.Tag{
-    const before=r.Pos;const tag=protobuf.ReadTag(r);if(!protobuf.ReaderOk(r)||tag.Field==0){return new protobuf.Tag{Field:0,Wire:-1};}const w=protobuf.NewWriter();protobuf.WriteTag(w,tag.Field,tag.Wire);
-    if(!protobuf.ReaderOk(r)||r.Pos-before!=protobuf.Bytes(w).Len()){return new protobuf.Tag{Field:0,Wire:-1};}return new protobuf.Tag{Field:tag.Field,Wire:tag.Wire};
+fn checkedTag(r:Protobuf.Reader)->Protobuf.Tag{
+    const before=r.Pos;const tag=Protobuf.ReadTag(r);if(!Protobuf.ReaderOk(r)||tag.Field==0){return new Protobuf.Tag{Field:0,Wire:-1};}const w=Protobuf.NewWriter();Protobuf.WriteTag(w,tag.Field,tag.Wire);
+    if(!Protobuf.ReaderOk(r)||r.Pos-before!=Protobuf.Bytes(w).Len()){return new Protobuf.Tag{Field:0,Wire:-1};}return new Protobuf.Tag{Field:tag.Field,Wire:tag.Wire};
 }
-fn blob(r:protobuf.Reader,limit:int32)->Blob{
-    const before=r.Pos;const hex=protobuf.ReadBytesRaw(r);const w=protobuf.NewWriter();protobuf.WriteUnsignedVarint(w,(hex.Len()/2) as uint64);
-    if(!protobuf.ReaderOk(r)||hex.Len()/2>limit||r.Pos-before!=protobuf.Bytes(w).Len()+hex.Len()){return new Blob{Ok:false,Hex:""};}
+fn blob(r:Protobuf.Reader,limit:int32)->Blob{
+    const before=r.Pos;const hex=Protobuf.ReadBytesRaw(r);const w=Protobuf.NewWriter();Protobuf.WriteUnsignedVarint(w,(hex.Len()/2) as uint64);
+    if(!Protobuf.ReaderOk(r)||hex.Len()/2>limit||r.Pos-before!=Protobuf.Bytes(w).Len()+hex.Len()){return new Blob{Ok:false,Hex:""};}
     return new Blob{Ok:true,Hex:hex};
 }
-fn nonnegative(r:protobuf.Reader)->int64{
-    const before=r.Pos;const n=protobuf.ReadUnsignedVarint(r);const w=protobuf.NewWriter();protobuf.WriteUnsignedVarint(w,n);
-    if(!protobuf.ReaderOk(r)||n>9223372036854775807 as uint64||r.Pos-before!=protobuf.Bytes(w).Len()){return -1;}return n as int64;
+fn nonnegative(r:Protobuf.Reader)->int64{
+    const before=r.Pos;const n=Protobuf.ReadUnsignedVarint(r);const w=Protobuf.NewWriter();Protobuf.WriteUnsignedVarint(w,n);
+    if(!Protobuf.ReaderOk(r)||n>9223372036854775807 as uint64||r.Pos-before!=Protobuf.Bytes(w).Len()){return -1;}return n as int64;
 }
-fn idText(value:Blob)->string{if(!value.Ok||value.Hex.Len()!=72){return "";}const b=Crypto.HexDecodeBytes(value.Hex);if(!utf8.valid(b)){return "";}const s=b.AsString();if(!uuid(s)){return "";}return s;}
+fn idText(value:Blob)->string{if(!value.Ok||value.Hex.Len()!=72){return "";}const b=Crypto.HexDecodeBytes(value.Hex);if(!Utf8.valid(b)){return "";}const s=b.AsString();if(!uuid(s)){return "";}return s;}
 fn badFrame(code:string)->Frame{return new Frame{Ok:false,Error:code,Session:"",Operation:"",Response:"",Server:"",Arrow:false,BatchHex:"",Schema:false,SchemaHex:"",Metadata:false,Complete:false};}
 fn decodeFrame(hex:string)->Frame{
-    const r=protobuf.NewReader(hex);var session="";var operation="";var response="";var server="";var arrow=false;var batchHex="";var schema=false;var schemaHex="";var metadata=false;var complete=false;var responseType=false;const seen:Map<int64,bool> = Map.New();var observed:int32=0;
-    while(!protobuf.BytesAtEnd(r)){
+    const r=Protobuf.NewReader(hex);var session="";var operation="";var response="";var server="";var arrow=false;var batchHex="";var schema=false;var schemaHex="";var metadata=false;var complete=false;var responseType=false;const seen:Map<int64,bool> = Map.New();var observed:int32=0;
+    while(!Protobuf.BytesAtEnd(r)){
         const tag=checkedTag(r);if(tag.Field==0||tag.Wire!=2){return badFrame("invalid_response_field");}
         if(tag.Field!=6&&seen.Has(tag.Field)){return badFrame("duplicate_response_field");}seen.Set(tag.Field,true);
         const value=blob(r,262144);if(!value.Ok){return badFrame("invalid_response_length");}
@@ -72,20 +72,20 @@ fn decodeFrame(hex:string)->Frame{
         else if(tag.Field==18){if(responseType){return badFrame("multiple_response_types");}responseType=true;metadata=true;}
         else{return badFrame("unsupported_response_field");}
     }
-    if(!protobuf.ReaderOk(r)||session==""||operation==""||response==""||server==""||(!arrow&&!metadata&&!complete)){return badFrame("response_identity_or_payload");}
+    if(!Protobuf.ReaderOk(r)||session==""||operation==""||response==""||server==""||(!arrow&&!metadata&&!complete)){return badFrame("response_identity_or_payload");}
     return new Frame{Ok:true,Error:"",Session:session,Operation:operation,Response:response,Server:server,Arrow:arrow,BatchHex:batchHex,Schema:schema,SchemaHex:schemaHex,Metadata:metadata,Complete:complete};
 }
 fn badBatch()->Batch{return new Batch{Ok:false,Rows:0,Offset:0,OffsetPresent:false,Data:Bytes.New(0)};}
 fn decodeBatch(hex:string)->Batch{
-    const r=protobuf.NewReader(hex);var rows:int64=0;var offset:int64=0;var offsetPresent=false;var data=Bytes.New(0);const seen:Map<int64,bool> = Map.New();
-    while(!protobuf.BytesAtEnd(r)){
+    const r=Protobuf.NewReader(hex);var rows:int64=0;var offset:int64=0;var offsetPresent=false;var data=Bytes.New(0);const seen:Map<int64,bool> = Map.New();
+    while(!Protobuf.BytesAtEnd(r)){
         const tag=checkedTag(r);if(tag.Field==0||seen.Has(tag.Field)){return badBatch();}seen.Set(tag.Field,true);
         if(tag.Field==1&&tag.Wire==0){rows=nonnegative(r);if(rows<0){return badBatch();}}
         else if(tag.Field==2&&tag.Wire==2){const b=blob(r,262144);if(!b.Ok||b.Hex==""){return badBatch();}data=Crypto.HexDecodeBytes(b.Hex);}
         else if(tag.Field==3&&tag.Wire==0){offset=nonnegative(r);if(offset<0){return badBatch();}offsetPresent=true;}
         else{return badBatch();}
     }
-    if(!protobuf.ReaderOk(r)||!seen.Has(2)){return badBatch();}
+    if(!Protobuf.ReaderOk(r)||!seen.Has(2)){return badBatch();}
     return new Batch{Ok:true,Rows:rows,Offset:offset,OffsetPresent:offsetPresent,Data:data};
 }
 fn validLimits(messages:int32,messageBytes:int32,envelopeBytes:int32,maxRows:int64)->bool{return messages>=1&&messages<=128&&messageBytes>=1&&messageBytes<=262144&&envelopeBytes>=5&&envelopeBytes<=1048576&&maxRows>=1&&maxRows<=1000000000;}
@@ -115,10 +115,10 @@ fn endpointOk(endpoint:string)->bool{
 // across connect, handshake and call; nonzero gRPC may still have side effects.
 pub fn ExecuteSqlLocal(endpoint:string,request:ExecuteRequest,timeoutMs:int32,maxMessages:int32,maxMessageBytes:int32,maxEnvelopeBytes:int32,maxRows:int64)->ExecuteResult{
     if(!endpointOk(endpoint)||!validRequest(request)||timeoutMs<1||timeoutMs>60000||!validLimits(maxMessages,maxMessageBytes,maxEnvelopeBytes,maxRows)){return failure("invalid_local_scope",false,-1);}
-    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;const client=grpc.NewH2cClientBounded(endpoint,timeoutMs);
-    if(!client.Connected){grpc.H2cClose(client);return failure("connect_or_handshake_failed",false,-1);}
-    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){grpc.H2cClose(client);return failure("deadline",false,-1);}client.TimeoutMs=remaining as int32;
-    const reply=grpc.H2cServerStreamCollect(client,"/spark.connect.SparkConnectService/ExecutePlan",endpoint,request.PayloadHex,maxMessages,maxMessageBytes,maxEnvelopeBytes);grpc.H2cClose(client);
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;const client=Grpc.NewH2cClientBounded(endpoint,timeoutMs);
+    if(!client.Connected){Grpc.H2cClose(client);return failure("connect_or_handshake_failed",false,-1);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){Grpc.H2cClose(client);return failure("deadline",false,-1);}client.TimeoutMs=remaining as int32;
+    const reply=Grpc.H2cServerStreamCollect(client,"/spark.connect.SparkConnectService/ExecutePlan",endpoint,request.PayloadHex,maxMessages,maxMessageBytes,maxEnvelopeBytes);Grpc.H2cClose(client);
     if(!reply.Ok){return failure(reply.Error,reply.UnknownOutcome||reply.GrpcStatus>=0,reply.GrpcStatus);}
     const result=DecodeExecuteStream(request,reply.Messages,maxMessages,maxMessageBytes,maxEnvelopeBytes,maxRows);if(!result.Ok){result.UnknownOutcome=true;result.GrpcStatus=0;}return result;
 }
@@ -169,7 +169,7 @@ fn flatVector(data:bytes,pos:int32,count:int32,width:int32,alignment:int32)->boo
 }
 fn flatName(data:bytes,pos:int32,expected:string)->bool{
     const n=u32(data,pos);if(pos<0||n<1||n>64||n>data.Len()-pos-5){return false;}
-    const value=data.Slice(pos+4,pos+4+(n as int32));return data[pos+4+(n as int32)]==0&&utf8.valid(value)&&value.AsString()==expected;
+    const value=data.Slice(pos+4,pos+4+(n as int32));return data[pos+4+(n as int32)]==0&&Utf8.valid(value)&&value.AsString()==expected;
 }
 fn scalarSchema(data:bytes,tablePos:int32,name:string,kind:int32,widthBytes:int32,nullable:bool)->bool{
     const schema=flatTable(data,tablePos,[2,4,4,4]);if(!schema.Ok||tableShort(data,schema,0,0)!=0||scalarWidth(schema,data,2)>=0||scalarWidth(schema,data,3)>=0){return false;}
@@ -232,7 +232,7 @@ fn utf8RecordWindow(metadata:bytes,recordPos:int32,body:bytes,bodyPos:int32,body
     if(u63(metadata,buffers+4)!=0||u63(metadata,buffers+12)!=0||u63(metadata,buffers+20)!=0||u63(metadata,buffers+28)!=offsetsBytes||u63(metadata,buffers+36)!=dataOffset||dataBytes<0||dataBytes>262144||bodyBytes!=dataOffset+((dataBytes+7)/8)*8){return badRecordWindow();}
     if(bodyPos<0||bodyBytes>body.Len()-bodyPos||u32(body,bodyPos)!=0){return badRecordWindow();}
     const valuesPos=bodyPos+(dataOffset as int32);var prior:int64=0;
-    for i in 0..(rows as int32){const next=u32(body,bodyPos+(i+1)*4);if(next<prior||next>dataBytes){return badRecordWindow();}if(next>prior&&!utf8.valid(body.Slice(valuesPos+(prior as int32),valuesPos+(next as int32)))){return badRecordWindow();}prior=next;}
+    for i in 0..(rows as int32){const next=u32(body,bodyPos+(i+1)*4);if(next<prior||next>dataBytes){return badRecordWindow();}if(next>prior&&!Utf8.valid(body.Slice(valuesPos+(prior as int32),valuesPos+(next as int32)))){return badRecordWindow();}prior=next;}
     if(prior!=dataBytes){return badRecordWindow();}
     return new ScalarWindow{Offset:bodyPos,Rows:rows as int32,BitmapOffset:0,BitmapBytes:0,NullCount:0,DataOffset:valuesPos,DataBytes:dataBytes as int32};
 }
@@ -282,7 +282,7 @@ pub fn DecodeInt64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int32
     const parsed=scalarWindows(batch,expectedName,maxRows,2,8,false);if(!parsed.Ok){return new Int64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Values:List.New()};}
     const values:List<int64> = List.New();
     for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);for i in 0..window.Rows{
-        const bits=binary.read_uint64_le(batch.Data,window.Offset+i*8);var value:int64=0;
+        const bits=Binary.read_uint64_le(batch.Data,window.Offset+i*8);var value:int64=0;
         if(bits<=9223372036854775807 as uint64){value=bits as int64;}else{value=-1-((18446744073709551615 as uint64-bits) as int64);}
         values.Push(value);
     }}
@@ -295,7 +295,7 @@ pub fn DecodeFloat64ArrowColumn(batch:ArrowBatch,expectedName:string,maxRows:int
     const parsed=scalarWindows(batch,expectedName,maxRows,3,8,false);if(!parsed.Ok){return new Float64ColumnResult{Ok:false,Error:parsed.Error,Name:"",Rows:0,Bits:Bytes.New(0)};}
     const bits=Bytes.New((parsed.Rows as int32)*8);var offset:int32=0;
     for j in 0..parsed.Windows.Len(){const window=parsed.Windows.Get(j);const count=window.Rows*8;
-        if(count>0&&!binary.copy(bits,offset,batch.Data,window.Offset,count)){return new Float64ColumnResult{Ok:false,Error:"invalid_float64_body",Name:"",Rows:0,Bits:Bytes.New(0)};}offset+=count;
+        if(count>0&&!Binary.copy(bits,offset,batch.Data,window.Offset,count)){return new Float64ColumnResult{Ok:false,Error:"invalid_float64_body",Name:"",Rows:0,Bits:Bytes.New(0)};}offset+=count;
     }
     return new Float64ColumnResult{Ok:true,Error:"",Name:expectedName,Rows:parsed.Rows,Bits:bits};
 }

@@ -34,14 +34,14 @@ Consumer chooses exact same-source root/child pairs and root declaring HTTP
 dependency:
 
 ```toml
-spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
-spark_https = { git_package = { origin = "https://github.com/neko233-com/wang-spark", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
+SparkHttps = { git_package = { origin = "https://github.com/neko233-com/wang-spark", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 ```
 
-Install `wang get . --install spark_https --commit <reviewed Spark SHA>
---install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+Install `wang get . --install SparkHttps --commit <reviewed Spark SHA>
+--install WangHttps --commit efa2511f6d8a63b89f3a1be14b043e4e487c2206 --reachable`.
 Both HTTP rows must be declaring exact pin
 `10438542735efc1cada32c6839fe6da36e35032d`; Spark root/child same
 snapshot. Consumer owns v3 lock, child has no self-referential lock.
@@ -127,3 +127,7 @@ No physical x64 throughput, live cluster, cloud credentials, other targets
 or VM/WBC TLS claim. Reproduce using reviewed absolute compiler and
 `CWANG=0 WANG_GATE_PREPARE_PEER=1 bash scripts/RunNativeGate.sh 846843be5ecd5c5242ba3dd5083babd7e75cc4d5`
 from this HTTPS child; independent test tools only, no application dependency.
+
+## Canonical migration receipt
+
+Current PascalCase `Spark`, `SparkHttps`, `SparkStandalone`, `SparkConnect`, `WangHttp`, `WangHttps` aliases. Exact HTTP efa2511f6d8a63b89f3a1be14b043e4e487c2206, Grpc b683ff523ecc9e17b8f255c877e67de019bf3a5e, Protobuf 424228994b2a2643febdc9fdae63f76eec260403 and ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce. CWANG=0 Mac strict retirement19f2689 ownership clean root5/5, standalone4/4, Connect10/10 golden/Arrow VM; five deterministic fixture generators check, independent h2c wire wide_int64/truncated_grpc2/2 actual local VM. Exact Connect external three-row v3 lock 73927976d873b122a2a898d268f435abe7dfb1d12e9fed70c90057755fe4600a; root/standalone lock0e39112199310492c535e636b1a3dee7b972a9ec15af1ed6b323c0bb41fbd8b4. Historical source/pin receipts remain version-bound, no live Spark or new TLS/native claim.

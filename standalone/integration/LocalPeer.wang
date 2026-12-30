@@ -1,21 +1,21 @@
-import "../src/Lib.wang" as standalone;
+import "../src/Lib.wang" as SparkStandalone;
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),2);const mode=args[0];const endpoint=args[1];
     if(mode.StartsWith("status")){
-        const r=standalone.StatusLocal(endpoint,"driver-fixture",500);
+        const r=SparkStandalone.StatusLocal(endpoint,"driver-fixture",500);
         if(mode=="status"){Assert(r.Ok);AssertEq(r.DriverState,"RUNNING");}
         else{Assert(!r.Ok&&!r.UnknownOutcome);}
         return;
     }
     const values:List<string> = List.New();values.Push("10");values.Push("fixture arg");
-    const spec=new standalone.SubmissionSpec{ArtifactUri:"file:/fixtures/task.jar",MainClass:"example.Fixture",MasterUri:"spark://127.0.0.1:7077",AppName:"fixture",ClientSparkVersion:"3.5.8",DriverMemoryMiB:512,DriverCores:1,Args:values};
-    const plan=standalone.BuildSubmission(endpoint,spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);Assert(plan.Ok);
+    const spec=new SparkStandalone.SubmissionSpec{ArtifactUri:"file:/fixtures/task.jar",MainClass:"example.Fixture",MasterUri:"spark://127.0.0.1:7077",AppName:"fixture",ClientSparkVersion:"3.5.8",DriverMemoryMiB:512,DriverCores:1,Args:values};
+    const plan=SparkStandalone.BuildSubmission(endpoint,spec,spec.ArtifactUri,spec.MainClass,spec.MasterUri);Assert(plan.Ok);
     if(mode=="fingerprint_only"){Io.Println(plan.Fingerprint);return;}
     var fingerprint=plan.Fingerprint;var admitted=true;var artifact=spec.ArtifactUri;
     if(mode=="denied"){admitted=false;}
     if(mode=="fingerprint_mismatch"){fingerprint="different";}
     if(mode=="artifact_mismatch"){artifact="file:/fixtures/other.jar";}
-    const r=standalone.SubmitLocal(endpoint,spec,artifact,spec.MainClass,spec.MasterUri,fingerprint,admitted,500);
+    const r=SparkStandalone.SubmitLocal(endpoint,spec,artifact,spec.MainClass,spec.MasterUri,fingerprint,admitted,500);
     if(mode=="create"){Assert(r.Ok&&!r.UnknownOutcome);AssertEq(r.SubmissionId,"driver-fixture");}
     else{Assert(!r.Ok&&r.SubmissionId=="");
         if(mode=="rejected"||mode=="denied"||mode=="fingerprint_mismatch"||mode=="artifact_mismatch"){Assert(!r.UnknownOutcome);}

@@ -1,6 +1,6 @@
-import http;
-import jsonwire;
-import utf8;
+import WangHttp;
+import JsonWire;
+import Utf8;
 
 pub class Attempt { Id:string; Completed:bool; DurationMs:int64; StartTimeEpoch:int64; EndTimeEpoch:int64; LastUpdatedEpoch:int64; SparkVersion:string; }
 pub class Application { Id:string; Name:string; Attempts:List<Attempt>; }
@@ -29,11 +29,11 @@ fn SafeId(value:string,empty:bool)->bool{
     return true;
 }
 fn SafeText(value:string,limit:int32)->bool{
-    const b=value.AsBytes();if(b.Len()<1||b.Len()>limit||!utf8.valid(b)){return false;}
+    const b=value.AsBytes();if(b.Len()<1||b.Len()>limit||!Utf8.valid(b)){return false;}
     for i in 0..b.Len(){if((b[i]<32&&b[i]!=9&&b[i]!=10)||b[i]==127){return false;}}return true;
 }
 fn Digits(value:string)->int64{
-    const bytesValue=value.AsBytes();const result=jsonwire.read_i64_window(bytesValue,0,bytesValue.Len());
+    const bytesValue=value.AsBytes();const result=JsonWire.read_i64_window(bytesValue,0,bytesValue.Len());
     if(!result.ok||result.value<0||value!=ToString(result.value)){return -1;}return result.value;
 }
 fn Local(endpoint:string,timeoutMs:int32)->bool{
@@ -49,10 +49,10 @@ fn Limit(value:int32)->bool{return value>=1&&value<=ListLimit;}
 fn Parse(data:bytes)->Document{
     const invalid=new Document{Ok:false,Value:Json.Null()};
     if(data.Len()<1||data.Len()>BodyLimit){return invalid;}
-    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),BodyLimit,24,65536,256);if(!scan.ok){return invalid;}
+    const scan=JsonWire.scan_unique_keys_window(data,0,data.Len(),BodyLimit,24,65536,256);if(!scan.ok){return invalid;}
     // Monitoring summary profile deliberately excludes floating distributions:
     // checked exact int64 numerical lexemes guarantee lossless DOM numbers.
-    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!JsonWire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
     return new Document{Ok:true,Value:Json.Parse(data.AsString())};
 }
 fn Text(v:json,key:string,limit:int32)->string{
@@ -177,8 +177,8 @@ pub fn DecodeVersion(data:bytes)->VersionResult{
     return new VersionResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Version:v};
 }
 // Private transport helpers are not part of the PascalCase public surface.
-fn fetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,BodyLimit+65536);}
-fn jsonReply(reply:http.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
+fn fetch(endpoint:string,target:string,timeoutMs:int32)->WangHttp.BoundedBinaryFetchResult{return WangHttp.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,BodyLimit+65536);}
+fn jsonReply(reply:WangHttp.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
 fn fetchApps(endpoint:string,target:string,maxEntries:int32,expected:string,timeoutMs:int32)->ApplicationsResult{
     if(!Local(endpoint,timeoutMs)||target==""){return AppFailure("invalid_local_scope",0,false);}
     const reply=fetch(endpoint,target,timeoutMs);if(!reply.TransportOk){return AppFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}

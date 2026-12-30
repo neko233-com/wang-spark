@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Independent HTTP/2 wire framing and generated official-schema fixture, no Spark JVM."""
-import hashlib,os,pathlib,socket,subprocess,tempfile,threading
+import hashlib,os,pathlib,socket,subprocess,tempfile,threading,tomllib
 from ArrowFixture import arrow
 from ProtocolFixture import request,messages,PATH,query_for,arrow_for
 ROOT=pathlib.Path(__file__).resolve().parent.parent
@@ -72,11 +72,14 @@ if __name__=='__main__':
   assert lane=='native'
   for mode in selected:run_case([str(pathlib.Path(existing).resolve(strict=True))],mode);print('native',mode,'PASS',flush=True)
  else:
-  subprocess.run([compiler,'check',str(ROOT/'integration/ExecutePeer.wang')],check=True,timeout=30)
+  project=pathlib.Path(os.environ["WANG_GATE_PROJECT"]).resolve(strict=True)
+  assert project.is_dir() and (project/"wang.toml").is_file(),"exact ordinary consumer project required"
+  package=tomllib.loads((project/"wang.toml").read_text())["package"]["name"]
+  subprocess.run([compiler,"check",str(project),"--ownership"],check=True,timeout=30)
   if lane=='vm':
-   for mode in selected:run_case([compiler,'run',str(ROOT/'integration/ExecutePeer.wang'),'--'],mode);print('vm',mode,'PASS',flush=True)
+   for mode in selected:run_case([compiler,'run',str(project),'--'],mode);print('vm',mode,'PASS',flush=True)
   else:
    with tempfile.TemporaryDirectory(prefix='spark-connect-peer-') as tmp:
-    out=pathlib.Path(tmp)/'native';subprocess.run([compiler,'build-bin',str(ROOT/'integration/ExecutePeer.wang'),'--no-plugins','-o',str(out)],check=True,timeout=60)
-    exe=out/('wang-spark-connect.exe' if os.name=='nt' else 'wang-spark-connect')
+    out=pathlib.Path(tmp)/'native';subprocess.run([compiler,'build-bin',str(project),'--no-plugins','-o',str(out)],check=True,timeout=60)
+    exe=out/(package+'.exe' if os.name=='nt' else package)
     for mode in selected:run_case([str(exe)],mode);print('native',mode,'PASS',flush=True)

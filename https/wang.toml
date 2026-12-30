@@ -5,6 +5,6 @@ entry = "src/Lib.wang"
 description = "Optional native verified TLS1.3 Spark read-only REST monitoring"
 
 [dependencies]
-spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }

@@ -32,20 +32,20 @@ multi=frame(schema())+frame(record(),struct.pack('<i',-2147483648)+bytes(4))+fra
 duplicate_schema=frame(schema())+base
 no_schema=frame(record(),struct.pack('<i',7)+bytes(4))+b'\xff'*4+bytes(4)
 script=f'''// Deterministically generated from ArrowFixture.py.
-import "../src/Lib.wang" as connect;
+import "../src/Lib.wang" as SparkConnect;
 const Base:string="{base.hex()}";
-fn batch(hex:string,rows:int64)->connect.ArrowBatch{{return new connect.ArrowBatch{{ResponseId:"fixture",RowCount:rows,StartOffset:0,HasStartOffset:true,Data:Crypto.HexDecodeBytes(hex)}};}}
-fn reject(data:bytes,rows:int64){{const r=connect.DecodeInt32ArrowColumn(batch(Crypto.HexEncode(data),rows),"n",16);Assert(!r.Ok&&r.Rows==0&&r.Values.Len()==0);}}
+fn batch(hex:string,rows:int64)->SparkConnect.ArrowBatch{{return new SparkConnect.ArrowBatch{{ResponseId:"fixture",RowCount:rows,StartOffset:0,HasStartOffset:true,Data:Crypto.HexDecodeBytes(hex)}};}}
+fn reject(data:bytes,rows:int64){{const r=SparkConnect.DecodeInt32ArrowColumn(batch(Crypto.HexEncode(data),rows),"n",16);Assert(!r.Ok&&r.Rows==0&&r.Values.Len()==0);}}
 @Test
 fn ExactSignedInt32ScalarStreams(){{
- const one=connect.DecodeInt32ArrowColumn(batch(Base,1),"n",1);Assert(one.Ok&&one.Rows==1&&one.Values.Len()==1);AssertEq(one.Values.Get(0),7);
- const neg=connect.DecodeInt32ArrowColumn(batch("{arrow(-17).hex()}",1),"n",1);Assert(neg.Ok);AssertEq(neg.Values.Get(0),-17);
- const multiple=connect.DecodeInt32ArrowColumn(batch("{multi.hex()}",2),"n",2);Assert(multiple.Ok&&multiple.Values.Len()==2);AssertEq(multiple.Values.Get(0),-2147483648);AssertEq(multiple.Values.Get(1),2147483647);
- const empty=connect.DecodeInt32ArrowColumn(batch("{arrow_empty().hex()}",0),"n",0);Assert(empty.Ok&&empty.Rows==0&&empty.Values.Len()==0);
+ const one=SparkConnect.DecodeInt32ArrowColumn(batch(Base,1),"n",1);Assert(one.Ok&&one.Rows==1&&one.Values.Len()==1);AssertEq(one.Values.Get(0),7);
+ const neg=SparkConnect.DecodeInt32ArrowColumn(batch("{arrow(-17).hex()}",1),"n",1);Assert(neg.Ok);AssertEq(neg.Values.Get(0),-17);
+ const multiple=SparkConnect.DecodeInt32ArrowColumn(batch("{multi.hex()}",2),"n",2);Assert(multiple.Ok&&multiple.Values.Len()==2);AssertEq(multiple.Values.Get(0),-2147483648);AssertEq(multiple.Values.Get(1),2147483647);
+ const empty=SparkConnect.DecodeInt32ArrowColumn(batch("{arrow_empty().hex()}",0),"n",0);Assert(empty.Ok&&empty.Rows==0&&empty.Values.Len()==0);
 }}
 @Test
 fn StrictArrowScalarRejections(){{
- Assert(!connect.DecodeInt32ArrowColumn(batch(Base,1),"different",16).Ok);Assert(!connect.DecodeInt32ArrowColumn(batch(Base,2),"n",16).Ok);Assert(!connect.DecodeInt32ArrowColumn(batch(Base,1),"n",0).Ok);
+ Assert(!SparkConnect.DecodeInt32ArrowColumn(batch(Base,1),"different",16).Ok);Assert(!SparkConnect.DecodeInt32ArrowColumn(batch(Base,2),"n",16).Ok);Assert(!SparkConnect.DecodeInt32ArrowColumn(batch(Base,1),"n",0).Ok);
  const base=Crypto.HexDecodeBytes(Base);reject(base.Slice(0,base.Len()-1),1);reject(base.Slice(0,base.Len()-8),1);reject(Crypto.HexDecodeBytes(Base+"00"),1);
  reject(Crypto.HexDecodeBytes("{duplicate_schema.hex()}"),1);reject(Crypto.HexDecodeBytes("{no_schema.hex()}"),1);
 '''

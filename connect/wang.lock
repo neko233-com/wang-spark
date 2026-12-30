@@ -1,0 +1,22 @@
+version = 3
+
+[[packages]]
+name = "ByteCodec"
+git = "https://github.com/neko233-com/wang-bytes"
+selector = "branch"
+tag = "main"
+commit = "e5fda831df8bcdfb8f518cdf58fb2223ad042fce"
+
+[[packages]]
+name = "Grpc"
+git = "https://github.com/neko233-com/wang-grpc"
+selector = "branch"
+tag = "main"
+commit = "b683ff523ecc9e17b8f255c877e67de019bf3a5e"
+
+[[packages]]
+name = "Protobuf"
+git = "https://github.com/neko233-com/wang-protobuf"
+selector = "branch"
+tag = "main"
+commit = "424228994b2a2643febdc9fdae63f76eec260403"

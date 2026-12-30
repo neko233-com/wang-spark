@@ -1,8 +1,8 @@
-version = 2
+version = 3
 
 [[packages]]
-name = "http"
+name = "WangHttp"
 git = "https://github.com/neko233-com/wang-http"
 selector = "branch"
 tag = "main"
-commit = "10438542735efc1cada32c6839fe6da36e35032d"
+commit = "efa2511f6d8a63b89f3a1be14b043e4e487c2206"

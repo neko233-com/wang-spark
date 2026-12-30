@@ -68,14 +68,14 @@ to the server, not a server-authentication assertion.
 ## Dependency and verification
 
 ```toml
-spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+Spark = { git = "https://github.com/neko233-com/wang-spark", branch = "main" }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
 ```
 
 Use reviewed exact source, lock both dependencies at declared compatible
 commit. HTTP exact pin `10438542735efc1cada32c6839fe6da36e35032d`.
 On cold checkout:
-`wang get . --install http --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+`wang get . --install WangHttp --commit efa2511f6d8a63b89f3a1be14b043e4e487c2206 --reachable`.
 Never silently upgrade the declaring lock.
 
 ```sh
@@ -129,3 +129,7 @@ identical cross-lane synthetic approval fingerprint. Child API10/9 reviewed.
 
 - Optional separate [Spark Connect SQL relation client](connect/README.md), official v4.0.0 exact protocol, bounded one local h2c finite ExecutePlan, raw Arrow IPC bytes (optional narrow int32 decoder; not general Arrow/engine). Independent synthetic17/17 VM/native and pure2/2 per lane. No TLS, live Spark, automatic reattach or replay. SQL may have side effects; test only synthetic.
 - 可选独立 [Spark Connect SQL 模块](connect/README-CN.md)，v4.0.0 精确协议、有限回环h2c调用、原始Arrow字节，另有窄范围int32列解析，非数据引擎。独立合成双通道各17/17，非真实集群。
+
+## Canonical migration receipt
+
+Current PascalCase `Spark`, `SparkHttps`, `SparkStandalone`, `SparkConnect`, `WangHttp`, `WangHttps` aliases. Exact HTTP efa2511f6d8a63b89f3a1be14b043e4e487c2206, Grpc b683ff523ecc9e17b8f255c877e67de019bf3a5e, Protobuf 424228994b2a2643febdc9fdae63f76eec260403 and ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce. CWANG=0 Mac strict retirement19f2689 ownership clean root5/5, standalone4/4, Connect10/10 golden/Arrow VM; five deterministic fixture generators check, independent h2c wire wide_int64/truncated_grpc2/2 actual local VM. Exact Connect external three-row v3 lock 73927976d873b122a2a898d268f435abe7dfb1d12e9fed70c90057755fe4600a; root/standalone lock0e39112199310492c535e636b1a3dee7b972a9ec15af1ed6b323c0bb41fbd8b4. Historical source/pin receipts remain version-bound, no live Spark or new TLS/native claim.

@@ -1,32 +1,32 @@
-import "../src/Lib.wang" as spark;
+import "../src/Lib.wang" as Spark;
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),2);const mode=args[0];const endpoint=args[1];
     if(mode=="apps"){
-        const r=spark.ListApplicationsLocal(endpoint,"running",3,1000);Assert(r.Ok);AssertEq(r.Apps.Len(),1);AssertEq(r.Apps.Get(0).Attempts.Get(1).Id,"2");return;
+        const r=Spark.ListApplicationsLocal(endpoint,"running",3,1000);Assert(r.Ok);AssertEq(r.Apps.Len(),1);AssertEq(r.Apps.Get(0).Attempts.Get(1).Id,"2");return;
     }
     if(mode=="app"||mode=="wrong_app"){
-        const r=spark.GetApplicationLocal(endpoint,"application_1",1000);
+        const r=Spark.GetApplicationLocal(endpoint,"application_1",1000);
         if(mode=="wrong_app"){Assert(!r.Ok&&r.Apps.Len()==0);AssertEq(r.Status,200);}else{Assert(r.Ok);AssertEq(r.Apps.Get(0).Id,"application_1");}return;
     }
     if(mode=="jobs"||mode=="over_list"){
-        const r=spark.ListJobsLocal(endpoint,"application_1","2","running",2,1000);
+        const r=Spark.ListJobsLocal(endpoint,"application_1","2","running",2,1000);
         if(mode=="over_list"){Assert(!r.Ok&&r.Jobs.Len()==0);}else{Assert(r.Ok);AssertEq(r.Jobs.Get(0).Id,7);}return;
     }
     if(mode=="job"||mode=="wrong_job"||mode=="duplicate_json"){
-        const r=spark.GetJobLocal(endpoint,"application_1","2",7,1000);
+        const r=Spark.GetJobLocal(endpoint,"application_1","2",7,1000);
         if(mode=="job"){Assert(r.Ok);AssertEq(r.Jobs.Get(0).Id,7);}else{Assert(!r.Ok&&r.Jobs.Len()==0);AssertEq(r.Status,200);}return;
     }
     if(mode=="stages"){
-        const r=spark.ListStagesLocal(endpoint,"application_1","2","active",2,1000);Assert(r.Ok);AssertEq(r.Stages.Get(0).InputBytes,9007199254740993);return;
+        const r=Spark.ListStagesLocal(endpoint,"application_1","2","active",2,1000);Assert(r.Ok);AssertEq(r.Stages.Get(0).InputBytes,9007199254740993);return;
     }
     if(mode=="attempts"){
-        const r=spark.ListStageAttemptsLocal(endpoint,"application_1","2",2,2,1000);Assert(r.Ok);AssertEq(r.Stages.Len(),2);return;
+        const r=Spark.ListStageAttemptsLocal(endpoint,"application_1","2",2,2,1000);Assert(r.Ok);AssertEq(r.Stages.Len(),2);return;
     }
     if(mode=="stage"||mode=="wrong_stage"||mode=="overflow"){
-        const r=spark.GetStageAttemptLocal(endpoint,"application_1","2",2,1,1000);
+        const r=Spark.GetStageAttemptLocal(endpoint,"application_1","2",2,1,1000);
         if(mode=="stage"){Assert(r.Ok);AssertEq(r.Stages.Get(0).AttemptId,1);}else{Assert(!r.Ok&&r.Stages.Len()==0);}return;
     }
-    const ms=100;if(mode=="version"){const r=spark.GetVersionLocal(endpoint,1000);Assert(r.Ok);AssertEq(r.Version,"3.5.8");return;}
-    const r=spark.GetVersionLocal(endpoint,ms);Assert(!r.Ok);
+    const ms=100;if(mode=="version"){const r=Spark.GetVersionLocal(endpoint,1000);Assert(r.Ok);AssertEq(r.Version,"3.5.8");return;}
+    const r=Spark.GetVersionLocal(endpoint,ms);Assert(!r.Ok);
     if(mode=="stall"||mode=="oversize"||mode=="truncated"){Assert(r.UnknownOutcome);}else{Assert(!r.UnknownOutcome);}
 }

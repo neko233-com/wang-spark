@@ -1,6 +1,6 @@
-import http;
-import jsonwire;
-import utf8;
+import WangHttp;
+import JsonWire;
+import Utf8;
 
 pub class SubmissionSpec {
     ArtifactUri:string; MainClass:string; MasterUri:string; AppName:string; ClientSparkVersion:string;
@@ -16,7 +16,7 @@ fn invalidPlan(code:string)->SubmissionPlan{return new SubmissionPlan{Ok:false,E
 fn invalidCreate(code:string,status:int64,uncertain:bool)->CreateResult{return new CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,SubmissionId:"",ServerSparkVersion:""};}
 fn invalidStatus(code:string,status:int64,uncertain:bool)->StatusResult{return new StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,SubmissionId:"",DriverState:"",ServerSparkVersion:""};}
 fn digits(value:string)->int64{
-    const b=value.AsBytes();const parsed=jsonwire.read_i64_window(b,0,b.Len());
+    const b=value.AsBytes();const parsed=JsonWire.read_i64_window(b,0,b.Len());
     if(!parsed.ok||parsed.value<0||value!=ToString(parsed.value)){return -1;}return parsed.value;
 }
 fn loopback(endpoint:string)->bool{
@@ -24,7 +24,7 @@ fn loopback(endpoint:string)->bool{
     const port=digits(endpoint.Substr(10,endpoint.Len()-10));return port>=1&&port<=65535;
 }
 fn safeText(value:string,limit:int32,empty:bool)->bool{
-    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!utf8.valid(b)||value.Contains(Crypto.HexDecode("247b"))){return false;}
+    const b=value.AsBytes();if((!empty&&b.Len()==0)||b.Len()>limit||!Utf8.valid(b)||value.Contains(Crypto.HexDecode("247b"))){return false;}
     for i in 0..b.Len(){if(b[i]<32||b[i]==127){return false;}}return true;
 }
 fn identifier(value:string,max:int32)->bool{
@@ -49,9 +49,9 @@ fn state(value:string)->bool{return value=="SUBMITTED"||value=="RUNNING"||value=
 fn parse(data:bytes)->Document{
     const invalid=new Document{Ok:false,Value:Json.Null()};
     if(data.Len()<1||data.Len()>MaxResponse){return invalid;}
-    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),MaxResponse,8,4096,64);
+    const scan=JsonWire.scan_unique_keys_window(data,0,data.Len(),MaxResponse,8,4096,64);
     if(!scan.ok){return invalid;}
-    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!JsonWire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
     const doc=Json.Parse(data.AsString());if(Json.Type(doc)!="object"){return invalid;}return new Document{Ok:true,Value:doc};
 }
 fn text(v:json,key:string,limit:int32)->string{
@@ -101,7 +101,7 @@ pub fn DecodeStatusResponse(data:bytes,expectedId:string)->StatusResult{
     const driverState=text(doc.Value,"driverState",32);if(!state(driverState)){return invalidStatus("invalid_state",0,false);}
     return new StatusResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,SubmissionId:id,DriverState:driverState,ServerSparkVersion:version};
 }
-fn jsonResponse(reply:http.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
+fn jsonResponse(reply:WangHttp.BoundedBinaryFetchResult)->bool{return reply.Response.Status==200&&reply.Response.Headers.Has("content-type")&&reply.Response.Headers.Get("content-type").Split(";").Get(0).Trim().ToLower()=="application/json";}
 // Synthetic diagnostic loopback only. Caller must explicitly approve the
 // rebuilt exact plan fingerprint, endpoint/artifact/main/master. No retry,
 // external job launch by the library or actual server credentials.
@@ -110,7 +110,7 @@ pub fn SubmitLocal(endpoint:string,spec:SubmissionSpec,approvedArtifact:string,a
     const plan=BuildSubmission(endpoint,spec,approvedArtifact,approvedMainClass,approvedMaster);
     if(!plan.Ok||plan.Fingerprint!=approvedFingerprint){return invalidCreate("approval_mismatch",0,false);}
     const headers:Map<string,string> = Map.New();headers.Set("content-type","application/json;charset=UTF-8");
-    const reply=http.FetchBytesBounded("POST","http://"+endpoint+"/v1/submissions/create",headers,plan.Body,endpoint,timeoutMs,MaxResponse+65536);
+    const reply=WangHttp.FetchBytesBounded("POST","http://"+endpoint+"/v1/submissions/create",headers,plan.Body,endpoint,timeoutMs,MaxResponse+65536);
     if(!reply.TransportOk){return invalidCreate("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     // Any unexpected post-dispatch response may have started a driver.
     // Only exact protocol success or explicit rejection is a known result.
@@ -121,7 +121,7 @@ pub fn SubmitLocal(endpoint:string,spec:SubmissionSpec,approvedArtifact:string,a
 }
 pub fn StatusLocal(endpoint:string,id:string,timeoutMs:int32)->StatusResult{
     if(!loopback(endpoint)||!submissionId(id)||timeoutMs<1||timeoutMs>60000){return invalidStatus("invalid_local_scope",0,false);}
-    const reply=http.FetchBytesBounded("GET","http://"+endpoint+"/v1/submissions/status/"+id,Map.New(),Bytes.New(0),endpoint,timeoutMs,MaxResponse+65536);
+    const reply=WangHttp.FetchBytesBounded("GET","http://"+endpoint+"/v1/submissions/status/"+id,Map.New(),Bytes.New(0),endpoint,timeoutMs,MaxResponse+65536);
     if(!reply.TransportOk){return invalidStatus("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(!jsonResponse(reply)){return invalidStatus("status_or_media_type",reply.Response.Status,false);}
     const result=DecodeStatusResponse(reply.Response.Body,id);if(!result.Ok&&result.Error!="not_found_or_rejected"){return invalidStatus(result.Error,reply.Response.Status,false);}return result;

@@ -4,5 +4,5 @@ version = "0.1.0"
 entry = "src/Lib.wang"
 description = "Bounded Spark Connect v4.0.0 ExecutePlan SQL relation client, local h2c"
 [dependencies]
-grpc = { git = "https://github.com/neko233-com/wang-grpc", branch = "main" }
-protobuf = { git = "https://github.com/neko233-com/wang-protobuf", branch = "main" }
+Grpc = { git = "https://github.com/neko233-com/wang-grpc", branch = "main" }
+Protobuf = { git = "https://github.com/neko233-com/wang-protobuf", branch = "main" }

@@ -72,7 +72,7 @@ Only one optional subdirectory package; no broad dependency repin.
 python3 -B integration/GenerateGolden.py --check
 CWANG=0 wang test tests/Golden.test.wang --strict -j1
 CWANG=0 wang test tests/Golden.test.wang --strict --wbc -j1
-CWANG=0 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+CWANG=0 WANG_GATE_PROJECT=/path/to/checked-consumer WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 ```
 
 [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
@@ -100,7 +100,7 @@ functions/37 structs. No external Arrow implementation/live Spark proof.
     python3 -B integration/GenerateScalarGolden.py --check
     CWANG=0 wang test tests/Scalar.test.wang --strict -j1
     CWANG=0 wang test tests/Scalar.test.wang --strict --wbc -j1
-    WANG_GATE_MODE=ok CWANG=0 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+    WANG_GATE_MODE=ok CWANG=0 WANG_GATE_PROJECT=/path/to/checked-consumer WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 
 ### Exact int64 and binary64 columns
 
@@ -127,7 +127,7 @@ stock-only default policy. No current Mac/Windows stock native claim.
     python3 -B integration/GenerateWideGolden.py --check
     CWANG=0 wang test tests/WideScalar.test.wang --strict -j1
     CWANG=0 wang test tests/WideScalar.test.wang --strict --wbc -j1
-    CWANG=0 WANG_GATE_MODE=wide_int64,wide_float64 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+    CWANG=0 WANG_GATE_MODE=wide_int64,wide_float64 WANG_GATE_PROJECT=/path/to/checked-consumer WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 
 The independent peer is an optional test driver, not an application build
 or runtime dependency. Use native only explicitly on a supported stock
@@ -155,7 +155,7 @@ record cap, no compression/dictionary/multi-column/general Arrow SDK. Based on
     python3 -B integration/GenerateNullableGolden.py --check
     CWANG=0 wang test tests/NullableScalar.test.wang --strict -j1
     CWANG=0 wang test tests/NullableScalar.test.wang --strict --wbc -j1
-    CWANG=0 WANG_GATE_MODE=nullable_int32 WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+    CWANG=0 WANG_GATE_MODE=nullable_int32 WANG_GATE_PROJECT=/path/to/checked-consumer WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 
 Current exact compiler 1.0.10 SHA256
 `f53016a392856729590194a02263f88c58ca3fbe30e0b8d2163335134beb3e18`;
@@ -188,7 +188,7 @@ Based on [Arrow 19 variable-size binary layout](https://arrow.apache.org/docs/19
     python3 -B integration/GenerateUtf8Golden.py --check
     CWANG=0 wang test tests/Utf8Scalar.test.wang --strict -j1
     CWANG=0 wang test tests/Utf8Scalar.test.wang --strict --wbc -j1
-    CWANG=0 WANG_GATE_MODE=utf8_text WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
+    CWANG=0 WANG_GATE_MODE=utf8_text WANG_GATE_PROJECT=/path/to/checked-consumer WANG_GATE_COMPILER=wang python3 -B integration/RunExecutePeer.py
 
 Exact stock compiler 1.0.10 SHA256
 `f53016a392856729590194a02263f88c58ca3fbe30e0b8d2163335134beb3e18`;
@@ -200,3 +200,9 @@ x64 throughput), child only CWANG=0 and PATH empty. No external archive,
 external system compiler, actual Spark or general Arrow SDK.
 
 Current Utf8 exact v3 cold proof: Spark source44b31427416a5875706662d29be4f5747b71d477 + grpc0f02cd5d5d63fac67c1a04d9244da78daf2ba200 + protobuf8609bfb3ee28944938191b22cbcb41f43a549ec2 + bytes44e15f7b388dbb69010033fe22d0ef0464b548de. Explicit CWANG=0 strict10/359/47, actual no-network VM empty malformed IPC rejection and no partial strings. Four-row lock unchanged SHA256 f451196b240d1877cf913d4703d9f6c4940694a6e928ce23fb035e2d09e93ac1; installed API22/16 exact same direct entries deterministic EN/ZH Check, inventory SHA256 c3674e368117553ce646c13cbabde118dd59bb31338325685fe1d448f11d0fea. Isolated cache1.7MiB; actual stock native wire proof separately scoped, not cold native execution or real Spark.
+
+The peer runner now requires an explicit ordinary checked consumer directory when no exact native binary is supplied. Copy `integration/ExecutePeer.wang` into that consumer as its entry and change the first relative source import to `import SparkConnect;`; install exact SparkConnect, Grpc, Protobuf and ByteCodec rows together from reviewed commits. The runner does not change manifests or infer source identity.
+
+## Canonical migration receipt
+
+Current PascalCase `Spark`, `SparkHttps`, `SparkStandalone`, `SparkConnect`, `WangHttp`, `WangHttps` aliases. Exact HTTP efa2511f6d8a63b89f3a1be14b043e4e487c2206, Grpc b683ff523ecc9e17b8f255c877e67de019bf3a5e, Protobuf 424228994b2a2643febdc9fdae63f76eec260403 and ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce. CWANG=0 Mac strict retirement19f2689 ownership clean root5/5, standalone4/4, Connect10/10 golden/Arrow VM; five deterministic fixture generators check, independent h2c wire wide_int64/truncated_grpc2/2 actual local VM. Exact Connect external three-row v3 lock 73927976d873b122a2a898d268f435abe7dfb1d12e9fed70c90057755fe4600a; root/standalone lock0e39112199310492c535e636b1a3dee7b972a9ec15af1ed6b323c0bb41fbd8b4. Historical source/pin receipts remain version-bound, no live Spark or new TLS/native claim.
