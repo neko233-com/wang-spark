@@ -131,3 +131,8 @@ from this HTTPS child; independent test tools only, no application dependency.
 ## Canonical migration receipt
 
 Current PascalCase `Spark`, `SparkHttps`, `SparkStandalone`, `SparkConnect`, `WangHttp`, `WangHttps` aliases. Exact HTTP efa2511f6d8a63b89f3a1be14b043e4e487c2206, Grpc b683ff523ecc9e17b8f255c877e67de019bf3a5e, Protobuf 424228994b2a2643febdc9fdae63f76eec260403 and ByteCodec e5fda831df8bcdfb8f518cdf58fb2223ad042fce. CWANG=0 Mac strict retirement19f2689 ownership clean root5/5, standalone4/4, Connect10/10 golden/Arrow VM; five deterministic fixture generators check, independent h2c wire wide_int64/truncated_grpc2/2 actual local VM. Exact Connect external three-row v3 lock 73927976d873b122a2a898d268f435abe7dfb1d12e9fed70c90057755fe4600a; root/standalone lock0e39112199310492c535e636b1a3dee7b972a9ec15af1ed6b323c0bb41fbd8b4. Historical source/pin receipts remain version-bound, no live Spark or new TLS/native claim.
+
+## Exact canonical installed receipt
+
+Current immutable public source 8d9d2a96b56ea7c267ab3bcd50c9a7a30be53ea1, exact application v3 lock 5293f15eff020f7aea041ffc244f28784e8a895f21ba39398e1b93c0bbc22391 unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 12 module(s), 377 function(s), 62 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
+Locked direct package API regenerated: {"curated": 8, "entries": 8, "omittedGlobalDeclarations": 0, "structuralOnly": 0}.
