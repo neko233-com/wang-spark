@@ -31,3 +31,5 @@ tools/GenerateApi.py --wang-root ../../wang --wang <compiler>, then --check.
 - Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
 - `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
 <!-- /wang-cwang-policy:v2 -->
+
+- Exact canonical source 8d9d2a96b56ea7c267ab3bcd50c9a7a30be53ea1; strict retirement19f CWANG=0 primary VM5/5 root, standalone4/4, Connect10/10 + independent synthetic wire2/2, HTTPS strict local graph. Current exact pins in README, old receipts historical; no live Spark or new native/TLS claim.
